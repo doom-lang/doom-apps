@@ -1,0 +1,83 @@
+// Skies: the weather of the next days for any city, from Open-Meteo.
+//
+// What the two servers send is text from outside, like everything a visitor types. If one of them is down or
+// sends something else than expected, the page says so and the app goes on.
+module main
+import kit
+needs http.serve("8083"), net("https://geocoding-api.open-meteo.com"), net("https://api.open-meteo.com"), fs.read("pictures/")
+
+route GET "/" public => home
+route GET "/pictures/{name}" public => picture
+
+// Both servers send much more than this. `json.read` leaves out what nobody asked for.
+struct Found { results: Option[List[Place]] }
+struct Place { name: Str, country: Option[Str], latitude: Str, longitude: Str }
+struct Forecast { daily: Days }
+struct Days { time: List[Str], temperature_2m_max: List[Option[Str]], temperature_2m_min: List[Option[Str]], precipitation_sum: List[Option[Str]] }
+
+fn main() {}
+
+fn picture(req: Request) -> Answer {
+    let name = kit.field(req.path, "name")
+    return file("pictures/{name}")
+}
+
+fn place(city: Str) -> Option[Place] {
+    match http.try_get("https://geocoding-api.open-meteo.com/v1/search?name={city}&count=1") {
+        some(r) => {
+            match json.read[Found](r.body) {
+                some(found) => {
+                    for p in match found.results { some(list) => list, none => [] } { return some(p) }
+                }
+                none => {}
+            }
+        }
+        none => {}
+    }
+    return none
+}
+
+fn forecast(p: Place) -> Option[Days] {
+    let lat = p.latitude
+    let lon = p.longitude
+    match http.try_get("https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto") {
+        some(r) => { return match json.read[Forecast](r.body) { some(f) => some(f.daily), none => none } }
+        none => { return none }
+    }
+}
+
+// "12.6" as 13. A value that is missing or no number is a dash.
+pub fn whole(days: List[Option[Str]], i: Int) -> Str {
+    if i >= len(days) { return "-" }
+    let given = match days[i] { some(s) => s, none => "" }
+    return match text.decimal(given, 0) { some(n) => str(n), none => "-" }
+}
+
+fn home(req: Request) -> Html {
+    let city = match req.query["city"] { some(c) => text.trim(c), none => "" }
+    let form = html("<form class=\"f\" method=\"get\" action=\"/\"><label>City <input name=\"city\" value=\"{city}\" required maxlength=\"80\"></label><button>Show the weather</button></form>")
+    let logo = html("<img src=\"/pictures/sun.png\" alt=\"\" width=\"96\" height=\"96\">")
+    if !kit.filled(city, 80) { return kit.sheet("Skies", "Where?", html(""), html("{logo}<p>The next seven days for any city.</p>{form}")) }
+    match place(city) {
+        some(p) => {
+            let where = p.name
+            let title = match p.country { some(country) => "{where}, {country}", none => where }
+            match forecast(p) {
+                some(days) => {
+                    let rows = html("")
+                    for i in list.range(0, len(days.time)) {
+                        let day = days.time[i]
+                        let most = whole(days.temperature_2m_max, i)
+                        let least = whole(days.temperature_2m_min, i)
+                        let rain = whole(days.precipitation_sum, i)
+                        rows = html("{rows}<tr><td class=\"day\">{day}</td><td class=\"n\">{least} to {most} °C</td><td class=\"n\">{rain} mm</td></tr>")
+                    }
+                    return kit.sheet("Skies", title, html(""), html("<table><thead><tr><th>Day</th><th class=\"n\">Temperature</th><th class=\"n\">Rain</th></tr></thead><tbody>{rows}</tbody></table><h2>Another city</h2>{form}<p class=\"quiet\">Weather data by <a href=\"https://open-meteo.com/\">Open-Meteo.com</a></p>"))
+                }
+                none => {}
+            }
+            return kit.sheet("Skies", "No forecast", html(""), html("<p>The weather service gives no answer for {where} at the moment.</p>{form}"))
+        }
+        none => { return kit.sheet("Skies", "Not found", html(""), html("<p>No such city, or the service that knows them does not answer.</p>{form}")) }
+    }
+}

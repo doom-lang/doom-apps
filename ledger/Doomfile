@@ -1,0 +1,21 @@
+[package]
+name = "ledger"
+version = "1.0.0"
+entry = "src/main.doom"
+
+# All that this app may touch: one database and one port. No files, no network, no programs.
+[grants]
+db = true
+"http.serve" = ["8081"]
+
+# Money is only ever calculated.
+[grants.module.money]
+db = false
+
+[dependencies.kit]
+path = "vendor/kit"
+
+[dependencies.kit.sha256]
+kit = "06d54ccea00b7209883fd0384807e4a8e708ae68b080a019e42da5f5c8a96d1a"
+
+[dependencies.kit.grants]        # what it may do at most

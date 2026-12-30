@@ -1,0 +1,44 @@
+// The signs of an attack in the address of a request.
+module signs
+
+pub struct Sign { name: Str, points: Int, marks: List[Str] }
+
+pub fn all() -> List[Sign] {
+    return [
+        Sign { name: "SQL injection", points: 10, marks: ["' or ", "'or'", "union select", "sleep(", "information_schema", "'--", "'; drop"] },
+        Sign { name: "script injection", points: 10, marks: ["<script", "javascript:", "onerror=", "<img", "<svg"] },
+        Sign { name: "way out of a folder", points: 10, marks: ["../", "..\\", "/etc/passwd", "win.ini"] },
+        Sign { name: "command injection", points: 10, marks: [";cat ", "|cat ", "$(", "`", "&&whoami", ";wget ", ";curl ", "$[jndi:"] },
+        Sign { name: "search for secrets", points: 6, marks: ["/.env", "/.git", "/.aws", "/.ssh", "id_rsa", "/backup.", "/config.php", "/wp-config"] },
+        Sign { name: "search for admin pages", points: 3, marks: ["/wp-login", "/wp-admin", "/phpmyadmin", "/admin.php", "/xmlrpc.php", "/actuator"] },
+    ]
+}
+
+// The address as the server understood it. Twice, because attackers encode twice to get past a filter.
+pub fn plain(s: Str) -> Str {
+    let out = text.lower(s)
+    for round in [1, 2] {
+        if text.contains(out, "%") {
+            let codes = ["%25", "%", "%27", "'", "%20", " ", "%2e", ".", "%2f", "/", "%5c", "\\", "%3c", "<", "%3e", ">", "%3b", ";", "%28", "(", "%29", ")", "%22", "\"", "%3d", "=", "%7c", "|", "%24", "$", "%7b", "[", "%60", "`", "%26", "&"]
+            let i = 0
+            while i < len(codes) {
+                out = text.replace(out, codes[i], codes[i + 1])
+                i = i + 2
+            }
+        }
+    }
+    return text.replace(text.replace(out, "+", " "), "{{", "[")
+}
+
+pub fn found(address: Str) -> List[Sign] {
+    let seen = []
+    let clear = plain(address)
+    for sign in all() {
+        let hit = false
+        for mark in sign.marks {
+            if text.contains(clear, mark) { hit = true }
+        }
+        if hit { seen = push(seen, sign) }
+    }
+    return seen
+}

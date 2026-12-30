@@ -1,0 +1,20 @@
+[package]
+name = "watchtower"
+version = "1.0.0"
+entry = "src/main.doom"
+
+# It reads logs and writes a report. It cannot send them anywhere.
+[grants]
+"fs.read" = ["logs/"]
+"fs.write" = ["out/"]
+
+[limits]
+fuel = 200000000
+
+[dependencies.kit]
+path = "vendor/kit"
+
+[dependencies.kit.sha256]
+kit = "06d54ccea00b7209883fd0384807e4a8e708ae68b080a019e42da5f5c8a96d1a"
+
+[dependencies.kit.grants]        # what it may do at most

@@ -1,0 +1,183 @@
+// Helpdesk: anybody can open a ticket and gets a private link to it. The staff answers behind a log-in.
+//
+// The link is the key to a ticket. It holds a random Id with 122 bits, so there is nothing to count through.
+module main
+import kit
+needs db, http.serve("8082"), secrets("STAFF_PASSWORD"), log
+
+login "/login" => account, sign_in
+
+route GET "/" public => front
+route POST "/tickets" public => open_ticket
+route GET "/tickets/{ticket}" public => follow
+route POST "/tickets/{ticket}" public => write_back
+route GET "/desk" login shared => desk
+route GET "/desk/{ticket}" login shared => work
+route POST "/desk/{ticket}" login shared => answer
+route POST "/desk/{ticket}/close" login shared => close
+
+struct Account { hash: Str }
+struct Ticket { id: Id, name: Str, subject: Str, opened: Int, closed: Bool, waiting: Bool }
+struct Message { staff: Bool, text: Str, sent: Int }
+
+pub fn main() {
+    db.exec("CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT NOT NULL)")
+    db.exec("CREATE TABLE IF NOT EXISTS tickets (id TEXT PRIMARY KEY, name TEXT NOT NULL, subject TEXT NOT NULL, opened INTEGER NOT NULL, closed INTEGER NOT NULL, waiting INTEGER NOT NULL)")
+    db.exec("CREATE TABLE IF NOT EXISTS messages (ticket_id TEXT NOT NULL, staff INTEGER NOT NULL, text TEXT NOT NULL, sent INTEGER NOT NULL)")
+    db.exec("CREATE INDEX IF NOT EXISTS messages_of ON messages (ticket_id)")
+    // One account for the staff. Its password comes from the environment, and a new one counts from the next start.
+    let hash = password.hash(secret("STAFF_PASSWORD"))
+    db.exec("INSERT OR REPLACE INTO accounts (name, hash) VALUES ('staff', {hash})")
+}
+
+fn account(name: Str) -> Option[Str] {
+    for found in db.query[Account]("SELECT hash FROM accounts WHERE name = {name}") { return some(found.hash) }
+    return none
+}
+
+fn sign_in(form: Html) -> Html { return kit.sheet("Helpdesk", "For the staff", html("<a href=\"/\">Open a ticket</a>"), form) }
+
+// What visitors see
+
+fn front(req: Request) -> Html { return front_page("") }
+
+fn front_page(message: Str) -> Html {
+    let problem = kit.problem(message)
+    return kit.sheet("Helpdesk", "How can we help?", html("<a href=\"/desk\">Staff</a>"), html("{problem}<form class=\"f\" method=\"post\" action=\"/tickets\"><label>Your name <input name=\"name\" required maxlength=\"80\"></label><label>What is it about <input name=\"subject\" required maxlength=\"120\"></label><label>What happened <textarea name=\"text\" required maxlength=\"4000\"></textarea></label><button>Send</button></form><p class=\"quiet\">You get a private link. Keep it to read our answer.</p>"))
+}
+
+pub fn open_ticket(req: Request) -> Answer {
+    let name = kit.field(req.form, "name")
+    let subject = kit.field(req.form, "subject")
+    let text = kit.field(req.form, "text")
+    if !kit.filled(name, 80) || !kit.filled(subject, 120) || !kit.filled(text, 4000) {
+        return page(front_page("Please fill in all three fields."))
+    }
+    let id = id.new()
+    let now = time.now()
+    db.exec("INSERT INTO tickets (id, name, subject, opened, closed, waiting) VALUES ({id}, {name}, {subject}, {now}, 0, 1)")
+    say(id, false, text)
+    log("a new ticket")
+    return redirect("/tickets/{id}")
+}
+
+fn say(id: Id, staff: Bool, text: Str) {
+    let now = time.now()
+    db.exec("INSERT INTO messages (ticket_id, staff, text, sent) VALUES ({id}, {staff}, {text}, {now})")
+}
+
+fn ticket(req: Request) -> Option[Ticket] {
+    match id.parse(kit.field(req.path, "ticket")) {
+        some(id) => {
+            for t in db.query[Ticket]("SELECT id, name, subject, opened, closed, waiting FROM tickets WHERE id = {id}") { return some(t) }
+        }
+        none => {}
+    }
+    return none
+}
+
+fn thread(id: Id, name: Str) -> Html {
+    let out = html("")
+    for m in db.query[Message]("SELECT staff, text, sent FROM messages WHERE ticket_id = {id} ORDER BY rowid") {
+        let text = m.text
+        let when = kit.clock(m.sent)
+        if m.staff {
+            out = html("{out}<div class=\"say us\"><b>Helpdesk</b> <span class=\"quiet\">{when} UTC</span>\n{text}</div>")
+        } else {
+            out = html("{out}<div class=\"say\"><b>{name}</b> <span class=\"quiet\">{when} UTC</span>\n{text}</div>")
+        }
+    }
+    return out
+}
+
+fn missing() -> Answer { return not_found(kit.sheet("Helpdesk", "Not found", html("<a href=\"/\">Open a ticket</a>"), html("<p>There is no such ticket.</p>"))) }
+
+pub fn follow(req: Request) -> Answer {
+    match ticket(req) {
+        some(t) => {
+            let id = t.id
+            let said = thread(id, t.name)
+            let form = html("<p class=\"none\">This ticket is closed. <a href=\"/\">Open a new one</a> if something is left.</p>")
+            if !t.closed { form = html("<h2>Write back</h2><form class=\"f\" method=\"post\" action=\"/tickets/{id}\"><label>Message <textarea name=\"text\" required maxlength=\"4000\"></textarea></label><button>Send</button></form>") }
+            return page(kit.sheet("Helpdesk", t.subject, html("<a href=\"/\">New ticket</a>"), html("{said}{form}<p class=\"quiet\">The address of this page is your private link.</p>")))
+        }
+        none => { return missing() }
+    }
+}
+
+pub fn write_back(req: Request) -> Answer {
+    match ticket(req) {
+        some(t) => {
+            let id = t.id
+            let text = kit.field(req.form, "text")
+            if !t.closed && kit.filled(text, 4000) && len(db.query("SELECT sent FROM messages WHERE ticket_id = {id}")) < 200 {
+                say(id, false, text)
+                db.exec("UPDATE tickets SET waiting = 1 WHERE id = {id}")
+            }
+            return redirect("/tickets/{id}")
+        }
+        none => { return missing() }
+    }
+}
+
+// What the staff sees
+
+fn staff_page(title: Str, body: Html) -> Html {
+    return kit.sheet("Helpdesk", title, html("<a href=\"/desk\">Tickets</a><form method=\"post\" action=\"/logout\"><button>Sign out</button></form>"), body)
+}
+
+pub fn desk(req: Request, user: Str) -> Html {
+    let rows = html("")
+    for t in db.query[Ticket]("SELECT id, name, subject, opened, closed, waiting FROM tickets ORDER BY closed, waiting DESC, opened LIMIT 200") {
+        let id = t.id
+        let name = t.name
+        let subject = t.subject
+        let when = kit.clock(t.opened)
+        let state = html("<span class=\"tag\">answered</span>")
+        if t.waiting { state = html("<span class=\"tag hot\">waiting</span>") }
+        if t.closed { state = html("<span class=\"tag\">closed</span>") }
+        rows = html("{rows}<tr><td>{state}</td><td><a href=\"/desk/{id}\">{subject}</a></td><td>{name}</td><td class=\"day o\">{when}</td></tr>")
+    }
+    if rows == html("") { return staff_page("Tickets", html("<p class=\"none\">No tickets yet. Nobody needs help.</p>")) }
+    return staff_page("Tickets", html("<table><thead><tr><th>State</th><th>Subject</th><th>From</th><th class=\"o\">Opened, UTC</th></tr></thead><tbody>{rows}</tbody></table>"))
+}
+
+pub fn work(req: Request, user: Str) -> Answer {
+    match ticket(req) {
+        some(t) => {
+            let id = t.id
+            let said = thread(id, t.name)
+            let form = html("<p class=\"none\">This ticket is closed.</p>")
+            if !t.closed { form = html("<h2>Answer</h2><form class=\"f\" method=\"post\" action=\"/desk/{id}\"><label>Message <textarea name=\"text\" required maxlength=\"4000\"></textarea></label><button>Answer</button></form><h2>Solved?</h2><form method=\"post\" action=\"/desk/{id}/close\"><button class=\"second\">Close the ticket</button></form>") }
+            return page(staff_page(t.subject, html("{said}{form}")))
+        }
+        none => { return missing() }
+    }
+}
+
+pub fn answer(req: Request, user: Str) -> Answer {
+    match ticket(req) {
+        some(t) => {
+            let id = t.id
+            let text = kit.field(req.form, "text")
+            if !t.closed && kit.filled(text, 4000) {
+                say(id, true, text)
+                db.exec("UPDATE tickets SET waiting = 0 WHERE id = {id}")
+            }
+            return redirect("/desk/{id}")
+        }
+        none => { return missing() }
+    }
+}
+
+pub fn close(req: Request, user: Str) -> Answer {
+    match ticket(req) {
+        some(t) => {
+            let id = t.id
+            db.exec("UPDATE tickets SET closed = 1, waiting = 0 WHERE id = {id}")
+            log("a ticket was closed")
+            return redirect("/desk")
+        }
+        none => { return missing() }
+    }
+}

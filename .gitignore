@@ -1,0 +1,7 @@
+*.doomed
+*.doomkey
+*.db
+*.db-*
+__pycache__/
+watchtower/out/*
+!watchtower/out/.keep

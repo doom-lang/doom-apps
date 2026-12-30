@@ -1,0 +1,18 @@
+[package]
+name = "skies"
+version = "1.0.0"
+entry = "src/main.doom"
+
+# Two servers for the weather, one folder of pictures, one port. No database.
+[grants]
+"http.serve" = ["8083"]
+net = ["https://geocoding-api.open-meteo.com", "https://api.open-meteo.com"]
+"fs.read" = ["pictures/"]
+
+[dependencies.kit]
+path = "vendor/kit"
+
+[dependencies.kit.sha256]
+kit = "06d54ccea00b7209883fd0384807e4a8e708ae68b080a019e42da5f5c8a96d1a"
+
+[dependencies.kit.grants]        # what it may do at most

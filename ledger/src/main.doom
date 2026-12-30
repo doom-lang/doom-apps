@@ -1,0 +1,243 @@
+// Ledger: customers, invoices and who still owes you. Many people can use one server, and each sees only
+// their own books. The queries say so, because the program does not compile otherwise.
+module main
+import kit
+import money
+needs db, http.serve("8081")
+
+login "/login" => account, sign_in
+
+route GET "/" login => home
+route GET "/customers" login => customers
+route POST "/customers" login => add_customer
+route GET "/new" login => new_invoice
+route POST "/invoices" login => add_invoice
+route GET "/invoices/{invoice}" login => show_invoice
+route POST "/invoices/{invoice}/lines" login => add_line
+route POST "/invoices/{invoice}/paid" login => mark_paid
+route GET "/join" public => join
+route POST "/join" public => create
+
+struct Account { hash: Str }
+struct Customer { id: Id, name: Str, email: Str }
+struct Entry { id: Id, title: Str, customer: Str, issued: Int, percent: Int, paid: Bool, net: Int }
+struct Line { what: Str, amount: Int, cents: Int }
+struct Total { net: Int }
+
+pub fn main() {
+    db.exec("CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT NOT NULL)")
+    db.exec("CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL)")
+    db.exec("CREATE TABLE IF NOT EXISTS invoices (id TEXT PRIMARY KEY, owner TEXT NOT NULL, customer_id TEXT NOT NULL, title TEXT NOT NULL, issued INTEGER NOT NULL, percent INTEGER NOT NULL, paid INTEGER NOT NULL)")
+    db.exec("CREATE TABLE IF NOT EXISTS lines (id TEXT PRIMARY KEY, owner TEXT NOT NULL, invoice_id TEXT NOT NULL, what TEXT NOT NULL, amount INTEGER NOT NULL, cents INTEGER NOT NULL)")
+    db.exec("CREATE INDEX IF NOT EXISTS lines_of ON lines (invoice_id)")
+}
+
+// Accounts
+
+fn account(name: Str) -> Option[Str] {
+    for found in db.query[Account]("SELECT hash FROM accounts WHERE name = {name}") { return some(found.hash) }
+    return none
+}
+
+fn sign_in(form: Html) -> Html {
+    return kit.sheet("Ledger", "Sign in", html(""), html("{form}<p><a href=\"/join\">Open an account</a></p>"))
+}
+
+fn join(req: Request) -> Html { return join_page("") }
+
+fn join_page(message: Str) -> Html {
+    let problem = kit.problem(message)
+    return kit.sheet("Ledger", "Open an account", html(""), html("{problem}<form class=\"f\" method=\"post\" action=\"/join\"><label>Name <input name=\"name\" required maxlength=\"60\" autocomplete=\"username\"></label><label>Password of at least 15 characters <input name=\"password\" type=\"password\" minlength=\"15\" required autocomplete=\"new-password\"></label><button>Open</button></form><p><a href=\"/login\">Sign in instead</a></p>"))
+}
+
+fn create(req: Request) -> Answer {
+    let name = kit.field(req.form, "name")
+    if !kit.filled(name, 60) { return page(join_page("Please choose a name of at most 60 letters.")) }
+    match account(name) {
+        some(taken) => { return page(join_page("This name is taken.")) }
+        none => {}
+    }
+    let hash = password.hash(match req.form["password"] { some(given) => given, none => "" })
+    db.exec("INSERT INTO accounts (name, hash) VALUES ({name}, {hash})")
+    return redirect("/login")
+}
+
+// Pages
+
+fn frame(title: Str, body: Html) -> Html {
+    let links = html("<a href=\"/\">Invoices</a><a href=\"/customers\">Customers</a><a href=\"/new\">New invoice</a><form method=\"post\" action=\"/logout\"><button>Sign out</button></form>")
+    return kit.sheet("Ledger", title, links, body)
+}
+
+fn entries(user: Str) -> List[Entry] {
+    return db.query[Entry]("SELECT i.id, i.title, c.name, i.issued, i.percent, i.paid, (SELECT coalesce(sum(l.amount * l.cents), 0) FROM lines l WHERE l.invoice_id = i.id) FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.owner = {user} ORDER BY i.paid, i.issued DESC")
+}
+
+pub fn home(req: Request, user: Str) -> Html {
+    let all = entries(user)
+    let rows = html("")
+    let open = 0
+    for e in all {
+        let total = money.gross(e.net, e.percent)
+        if !e.paid { open = open + total }
+        let id = e.id
+        let title = e.title
+        let customer = e.customer
+        let day = kit.date(e.issued)
+        let shown = money.show(total)
+        let state = if_paid(e.paid)
+        rows = html("{rows}<tr><td><a href=\"/invoices/{id}\">{title}</a></td><td>{customer}</td><td class=\"day o\">{day}</td><td>{state}</td><td class=\"n\">{shown}</td></tr>")
+    }
+    if len(all) == 0 {
+        return frame("Invoices", html("<p class=\"none\">No invoices yet. Add a <a href=\"/customers\">customer</a> first, and then <a href=\"/new\">write one</a>.</p>"))
+    }
+    let sum = money.show(open)
+    return frame("Invoices", html("<table><thead><tr><th>Invoice</th><th>Customer</th><th class=\"o\">Date</th><th>State</th><th class=\"n\">Total</th></tr></thead><tbody>{rows}</tbody><tfoot><tr><td colspan=\"3\">Still open</td><td class=\"o\"></td><td class=\"n\">{sum}</td></tr></tfoot></table>"))
+}
+
+fn if_paid(paid: Bool) -> Html {
+    if paid { return html("<span class=\"tag\">paid</span>") }
+    return html("<span class=\"tag hot\">open</span>")
+}
+
+fn mine(user: Str) -> List[Customer] {
+    return db.query[Customer]("SELECT id, name, email FROM customers WHERE owner = {user} ORDER BY name")
+}
+
+fn customers(req: Request, user: Str) -> Html { return customer_page(user, "") }
+
+fn customer_page(user: Str, message: Str) -> Html {
+    let rows = html("")
+    for c in mine(user) {
+        let name = c.name
+        let email = c.email
+        rows = html("{rows}<tr><td>{name}</td><td class=\"any\">{email}</td></tr>")
+    }
+    let list = html("<table><thead><tr><th>Name</th><th>Email</th></tr></thead><tbody>{rows}</tbody></table>")
+    if rows == html("") { list = html("<p class=\"none\">No customers yet. The first one goes in here.</p>") }
+    let problem = kit.problem(message)
+    return frame("Customers", html("{list}<h2>Add a customer</h2>{problem}<form class=\"f\" method=\"post\" action=\"/customers\"><label>Name <input name=\"name\" required maxlength=\"80\"></label><label>Email <input name=\"email\" type=\"email\" required maxlength=\"120\"></label><button>Add</button></form>"))
+}
+
+pub fn add_customer(req: Request, user: Str) -> Answer {
+    let name = kit.field(req.form, "name")
+    let email = kit.field(req.form, "email")
+    if !kit.filled(name, 80) || !kit.filled(email, 120) || !text.contains(email, "@") {
+        return page(customer_page(user, "A customer needs a name and an email address."))
+    }
+    let id = id.new()
+    db.exec("INSERT INTO customers (id, owner, name, email) VALUES ({id}, {user}, {name}, {email})")
+    return redirect("/customers")
+}
+
+fn new_invoice(req: Request, user: Str) -> Html { return new_page(user, "") }
+
+fn new_page(user: Str, message: Str) -> Html {
+    let options = html("")
+    let all = mine(user)
+    if len(all) == 0 {
+        return frame("New invoice", html("<p class=\"none\">An invoice goes to a customer, and you have none yet. <a href=\"/customers\">Add the first one</a>.</p>"))
+    }
+    for c in all {
+        let id = c.id
+        let name = c.name
+        options = html("{options}<option value=\"{id}\">{name}</option>")
+    }
+    let problem = kit.problem(message)
+    return frame("New invoice", html("{problem}<form class=\"f\" method=\"post\" action=\"/invoices\"><label>Customer <select name=\"customer\" required>{options}</select></label><label>For what <input name=\"title\" required maxlength=\"120\"></label><label>Tax in percent <input name=\"percent\" inputmode=\"numeric\" value=\"19\" required></label><button>Write it</button></form>"))
+}
+
+pub fn add_invoice(req: Request, user: Str) -> Answer {
+    let title = kit.field(req.form, "title")
+    let percent = match kit.number(kit.field(req.form, "percent")) { some(n) => n, none => 101 }
+    if !kit.filled(title, 120) || percent > 100 { return page(new_page(user, "An invoice needs a title and a tax from 0 to 100.")) }
+    match id.parse(kit.field(req.form, "customer")) {
+        some(customer) => {
+            // Somebody could send the reference of a customer of another person.
+            if len(db.query[Customer]("SELECT id, name, email FROM customers WHERE id = {customer} AND owner = {user}")) == 1 {
+                let id = id.new()
+                let now = time.now()
+                db.exec("INSERT INTO invoices (id, owner, customer_id, title, issued, percent, paid) VALUES ({id}, {user}, {customer}, {title}, {now}, {percent}, 0)")
+                return redirect("/invoices/{id}")
+            }
+        }
+        none => {}
+    }
+    return page(new_page(user, "Please choose one of your customers."))
+}
+
+fn wanted(req: Request) -> Option[Id] { return id.parse(kit.field(req.path, "invoice")) }
+
+fn missing() -> Answer { return not_found(frame("Not found", html("<p>You have no such invoice.</p>"))) }
+
+pub fn show_invoice(req: Request, user: Str) -> Answer {
+    match wanted(req) {
+        some(id) => { return invoice_page(id, user, "") }
+        none => { return missing() }
+    }
+}
+
+fn invoice_page(id: Id, user: Str, message: Str) -> Answer {
+    for e in db.query[Entry]("SELECT i.id, i.title, c.name, i.issued, i.percent, i.paid, (SELECT coalesce(sum(l.amount * l.cents), 0) FROM lines l WHERE l.invoice_id = i.id) FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.id = {id} AND i.owner = {user}") {
+        let rows = html("")
+        for l in db.query[Line]("SELECT what, amount, cents FROM lines WHERE invoice_id = {id} AND owner = {user} ORDER BY rowid") {
+            let what = l.what
+            let amount = l.amount
+            let each = money.show(l.cents)
+            let all = money.show(money.line(l.amount, l.cents))
+            rows = html("{rows}<tr><td>{what}</td><td class=\"n\">{amount}</td><td class=\"n\">{each}</td><td class=\"n\">{all}</td></tr>")
+        }
+        if rows == html("") { rows = html("<tr><td colspan=\"4\" class=\"quiet\">No lines yet.</td></tr>") }
+        let customer = e.customer
+        let day = kit.date(e.issued)
+        let state = if_paid(e.paid)
+        let percent = e.percent
+        let net = money.show(e.net)
+        let tax = money.show(money.tax(e.net, percent))
+        let gross = money.show(money.gross(e.net, percent))
+        let problem = kit.problem(message)
+        let tools = html("")
+        if !e.paid {
+            tools = html("<section class=\"tools\"><h2>Add a line</h2>{problem}<form class=\"f row\" method=\"post\" action=\"/invoices/{id}/lines\"><label>What <input name=\"what\" required maxlength=\"200\"></label><label>How many <input name=\"amount\" inputmode=\"numeric\" value=\"1\" required></label><label>Price of one <input name=\"price\" inputmode=\"decimal\" placeholder=\"12.50\" required></label><button>Add</button></form><h2>Settled?</h2><form method=\"post\" action=\"/invoices/{id}/paid\"><button class=\"second\">Mark as paid</button></form></section>")
+        }
+        return page(frame(e.title, html("<p>For <b>{customer}</b>, {day} {state}</p><table><thead><tr><th>What</th><th class=\"n\">How many</th><th class=\"n\">Each</th><th class=\"n\">Total</th></tr></thead><tbody>{rows}</tbody><tfoot><tr><td colspan=\"3\">Net</td><td class=\"n\">{net}</td></tr><tr><td colspan=\"3\">Tax, {percent}%</td><td class=\"n\">{tax}</td></tr><tr><td colspan=\"3\">To pay</td><td class=\"n\">{gross}</td></tr></tfoot></table>{tools}")))
+    }
+    return missing()
+}
+
+// An invoice that is still open and belongs to this person.
+fn editable(id: Id, user: Str) -> Bool {
+    return len(db.query("SELECT title FROM invoices WHERE id = {id} AND owner = {user} AND paid = 0")) == 1
+}
+
+pub fn add_line(req: Request, user: Str) -> Answer {
+    match wanted(req) {
+        some(id) => {
+            if !editable(id, user) { return missing() }
+            let what = kit.field(req.form, "what")
+            let amount = match kit.number(kit.field(req.form, "amount")) { some(n) => n, none => 0 }
+            let cents = match money.read(kit.field(req.form, "price")) { some(n) => n, none => -1 }
+            if !kit.filled(what, 200) || amount < 1 || amount > 10000 || cents < 0 || cents > 1000000 {
+                return invoice_page(id, user, "A line needs a text, a number from 1 to 10,000 and a price up to 10,000.00.")
+            }
+            if len(db.query("SELECT what FROM lines WHERE invoice_id = {id} AND owner = {user}")) >= 100 {
+                return invoice_page(id, user, "An invoice has at most 100 lines.")
+            }
+            let line = id.new()
+            db.exec("INSERT INTO lines (id, owner, invoice_id, what, amount, cents) VALUES ({line}, {user}, {id}, {what}, {amount}, {cents})")
+            return redirect("/invoices/{id}")
+        }
+        none => { return missing() }
+    }
+}
+
+pub fn mark_paid(req: Request, user: Str) -> Answer {
+    match wanted(req) {
+        some(id) => {
+            if !editable(id, user) { return missing() }
+            db.exec("UPDATE invoices SET paid = 1 WHERE id = {id} AND owner = {user}")
+            return redirect("/invoices/{id}")
+        }
+        none => { return missing() }
+    }
+}

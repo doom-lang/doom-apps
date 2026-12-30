@@ -1,0 +1,23 @@
+module signs_test
+import signs
+
+fn is(address: Str, name: Str) -> Bool {
+    for sign in signs.found(address) {
+        if sign.name == name { return true }
+    }
+    return false
+}
+
+fn test_injection_is_seen() -> Bool { return is("/item?id=1'%20OR%20'1'='1", "SQL injection") && is("/q?x=1+UNION+SELECT+name", "SQL injection") }
+
+fn test_double_encoding_is_seen() -> Bool { return is("/img?f=%252e%252e%252fetc%252fpasswd", "way out of a folder") }
+
+fn test_scripts_are_seen() -> Bool { return is("/search?q=%3Cscript%3Ealert(1)", "script injection") }
+
+fn test_jndi_is_seen() -> Bool { return is("/?x=$%7Bjndi:ldap://x", "command injection") }
+
+fn test_ordinary_pages_are_quiet() -> Bool {
+    return signs.found("/") == signs.found("/products/tea?sort=price&page=2") && len(signs.found("/blog/how-we-union-and-select-tea")) == 0
+}
+
+fn test_any_address_gets_an_answer(address: Str) -> Bool { return len(signs.found(address)) <= 6 }

@@ -1,0 +1,120 @@
+<p align="center">
+  <img src="art/banner.svg" alt="Doom: five apps, no security code" width="100%" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/AnahatM/doom"><img src="https://raw.githubusercontent.com/AnahatM/doom/main/docs/assets/judged.svg" alt="Judged by Doom" height="20" /></a>
+  <img src="https://img.shields.io/badge/attacks_stopped-32_of_32-b4ff00?style=flat-square&labelColor=04140b" alt="32 of 32 attacks stopped" />
+  <img src="https://img.shields.io/badge/apps-5-b4ff00?style=flat-square&labelColor=04140b" alt="Five apps" />
+  <img src="https://img.shields.io/badge/dependencies-0-b4ff00?style=flat-square&labelColor=04140b" alt="No dependencies" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-b4ff00?style=flat-square&labelColor=04140b" alt="Apache 2.0 license" /></a>
+</p>
+
+<p align="center">
+  <a href="https://doom.anahatmudgal.com/"><img src="https://img.shields.io/badge/Try_Doom_in_your_browser-b4ff00?style=for-the-badge" alt="Try Doom in your browser" /></a>
+  <a href="https://github.com/AnahatM/doom"><img src="https://img.shields.io/badge/The_language-2f8034?style=for-the-badge" alt="The language" /></a>
+  <a href="#run-them"><img src="https://img.shields.io/badge/Run_them-1d4f27?style=for-the-badge" alt="Run them" /></a>
+  <a href="#attack-them"><img src="https://img.shields.io/badge/Attack_them-04140b?style=for-the-badge" alt="Attack them" /></a>
+</p>
+
+**Five working programs in [Doom](https://github.com/AnahatM/doom), a programming language with built-in security, and a script that
+attacks them.** Log-in, invoices, tickets, log files, calls to other servers: the places where programs usually break. About 870
+lines together, without the tests. None of them needs a framework, a package manager or a scanner.
+
+> [!NOTE]
+> Doom 0.1 is an early preview without an outside audit. Learn from these apps, and do not put real customers into them yet.
+
+## The apps
+
+| | |
+| --- | --- |
+| <a href="ledger"><img src="screenshots/ledger-home.png" alt="Ledger: a list of invoices, open and paid, and what is still open" width="420" /></a> | **[Ledger](ledger)**<br />Invoices for many people: accounts, customers, lines, tax, paid or open. Everybody sees only their own books. |
+| <a href="helpdesk"><img src="screenshots/helpdesk-ticket.png" alt="Helpdesk: a ticket with the answer of the staff" width="420" /></a> | **[Helpdesk](helpdesk)**<br />Anybody opens a ticket and gets a private link. The staff answers behind a log-in. |
+| <a href="watchtower"><img src="screenshots/watchtower.png" alt="Watchtower: a report of six attackers, with points and examples" width="420" /></a> | **[Watchtower](watchtower)**<br />Reads the log of a web server and reports who attacked it, and how. |
+| <a href="pulse"><img src="art/pulse-run.svg" alt="Pulse: one run with all sites up, and one that ends with exit code 3" width="420" /></a> | **[Pulse](pulse)**<br />Checks after a deployment that your sites answer, and that they say what they should. |
+| <a href="skies"><img src="screenshots/skies.png" alt="Skies: seven days of weather for Lisbon" width="420" /></a> | **[Skies](skies)**<br />The weather of the next seven days for any city, from a public service. |
+
+Each folder has a README with a flowchart of where Doom steps in, and with ways to try to break the app.
+
+## What they may touch
+
+A program in Doom reaches nothing by itself. Its `Doomfile` lists the ports, files, servers and secrets, and that is all there is.
+
+<img src="art/overview.svg" alt="What each app may touch: ports, databases, files, other servers and secrets" width="100%" />
+
+## Attack them
+
+```sh
+python attack.py
+```
+
+It starts Ledger and Helpdesk with empty databases and attacks them from outside. Then it plants 13 well-known mistakes in the source,
+one at a time, and tries to build each. At last it changes one word in a sealed program.
+
+<img src="art/attacks.svg" alt="32 of 32 attacks stopped: 18 from outside, 13 planted in the source, 1 forged" width="100%" />
+
+```console
+$ python attack.py
+...
+  stopped Bob opens the invoice of Ann                              404, as if it did not exist
+  stopped a script in a ticket                                      shown as text
+  stopped ledger forgets whose invoice it is                        does not build: B035
+  stopped pulse lets the visitor choose the server                  does not build: B020
+...
+32 of 32 attacks stopped
+```
+
+It works on a copy, so your data stays as it is. If Ledger and Helpdesk already run on your computer, give the copies other ports:
+`python attack.py --ports 18081 18082`. You need Python 3.
+
+## Run them
+
+You need `doom` on your path:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/AnahatM/doom/main/install.sh | sh    # macOS and Linux
+irm https://raw.githubusercontent.com/AnahatM/doom/main/install.ps1 | iex         # Windows, in PowerShell
+```
+
+| App | Commands, in its folder | Then |
+| --- | --- | --- |
+| [Ledger](ledger) | `doom build`<br />`doom run ledger.doomed --db ledger.db` | <http://localhost:8081/> |
+| [Helpdesk](helpdesk#run-it) | `doom build`<br />`doom run helpdesk.doomed --db helpdesk.db`, with the password of the staff in `DOOM_SECRET_STAFF_PASSWORD` | <http://localhost:8082/> |
+| [Watchtower](watchtower) | `doom build`<br />`doom run watchtower.doomed --input file=access.log` | `out/report.html` |
+| [Pulse](pulse) | `doom build`<br />`doom run pulse.doomed` | exit code 0 or 3 |
+| [Skies](skies) | `doom build`<br />`doom run skies.doomed` | <http://localhost:8083/> |
+
+## Test them
+
+```sh
+cd ledger
+doom test src/main_test.doom
+doom test src/money_test.doom
+doom prove
+```
+
+There are 24 tests in the apps, and 5 for the kit. Some run a hundred times with values that Doom makes up, and functions with a contract are tried
+without a test.
+
+## What is in here
+
+| | |
+| --- | --- |
+| [`ledger`](ledger) [`helpdesk`](helpdesk) [`watchtower`](watchtower) [`pulse`](pulse) [`skies`](skies) | the apps |
+| [`shared/kit`](shared/kit) | the look of the pages, forms, numbers and dates. Four apps have a copy in `vendor/`, and the `Doomfile` pins its hash. A changed copy does not build ([B015](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b015)) |
+| [`attack.py`](attack.py) | the attacks |
+| [`art`](art) | what draws the pictures and takes the screenshots |
+
+After a change in the kit, run `doom add ../shared/kit --replace` in each app that uses it.
+
+## Author
+
+[Anahat Mudgal](https://github.com/AnahatM), [anahatmudgal.com](https://anahatmudgal.com)
+
+## Licence and name
+
+[Apache License 2.0](LICENSE). The weather comes from [Open-Meteo.com](https://open-meteo.com/).
+
+*Doom* is used in its old sense of a judgment. This project is not affiliated with, sponsored by or endorsed by id Software,
+ZeniMax Media or Microsoft. DOOM is a registered trademark of its owner for video games. The project uses the ordinary English
+word and does not use the game's logo, artwork, file formats or terminology.

@@ -1,0 +1,24 @@
+module money_test
+import money
+
+fn test_amounts_are_shown() -> Bool {
+    return money.show(0) == "0.00" && money.show(5) == "0.05" && money.show(123456) == "1,234.56" && money.show(100000000) == "1,000,000.00"
+}
+
+fn is(found: Option[Int], want: Int) -> Bool { return match found { some(n) => n == want, none => false } }
+
+fn test_amounts_are_read() -> Bool {
+    return is(money.read("12"), 1200) && is(money.read("12.5"), 1250) && is(money.read("0.07"), 7)
+}
+
+fn test_nonsense_is_no_amount() -> Bool {
+    return money.read("") == none && money.read("-5") == none && money.read("1.234") == none && money.read("1e9") == none && money.read("1.2.3") == none && money.read(".5") == none
+}
+
+// What is shown can be read again, for every amount below 1,000.
+fn test_there_and_back(cents: Int) -> Bool {
+    if cents < 0 || cents >= 100000 { return true }
+    return is(money.read(money.show(cents)), cents)
+}
+
+fn test_tax_is_rounded() -> Bool { return money.tax(1050, 19) == 200 && money.tax(1000, 0) == 0 && money.tax(1, 50) == 1 }

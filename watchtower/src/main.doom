@@ -1,0 +1,111 @@
+// Watchtower: reads the log of a web server and says who attacked it, and how.
+//
+//   doom run watchtower.doomed --input file=access.log
+//
+// Every line of a log was written by a stranger. A script in it stays text in the report.
+module main
+import kit
+import signs
+needs fs.read("logs/"), fs.write("out/")
+
+pub struct Hit { address: Str, method: Str, page: Str, status: Int }
+struct Suspect { address: Str, points: Int, requests: Int, refused: Int, reasons: List[Str], example: Str }
+struct Report { file: Str, lines: Int, unread: Int, suspects: List[Suspect] }
+
+// 203.0.113.9 - - [30/Dec/2026:10:00:00 +0000] "GET /page HTTP/1.1" 200 512 "-" "agent"
+pub fn read(line: Str) -> Option[Hit] {
+    let parts = text.split(line, "\"")
+    if len(parts) < 3 { return none }
+    let words = text.split(parts[1], " ")
+    let after = text.split(text.trim(parts[2]), " ")
+    if len(words) < 2 { return none }
+    match kit.number(after[0]) {
+        some(status) => { return some(Hit { address: text.split(line, " ")[0], method: words[0], page: words[1], status: status }) }
+        none => { return none }
+    }
+}
+
+fn empty(address: Str) -> Suspect { return Suspect { address: address, points: 0, requests: 0, refused: 0, reasons: [], example: "" } }
+
+fn judged(before: Suspect, hit: Hit) -> Suspect {
+    let points = before.points
+    let reasons = before.reasons
+    let example = before.example
+    for sign in signs.found(hit.page) {
+        points = points + sign.points
+        if !list.contains(reasons, sign.name) { reasons = push(reasons, sign.name) }
+        if example == "" { example = hit.page }
+    }
+    let refused = before.refused
+    if hit.status == 401 || hit.status == 403 {
+        refused = refused + 1
+        // Ten refused log-ins from one address are no typing error.
+        if refused == 10 {
+            points = points + 10
+            reasons = push(reasons, "guessing passwords")
+            if example == "" { example = hit.page }
+        }
+    }
+    return before with { points: points, requests: before.requests + 1, refused: refused, reasons: reasons, example: example }
+}
+
+fn main() {
+    let file = input("file")
+    let people = map()
+    let lines = 0
+    let unread = 0
+    for line in text.split(text.trim(fs.read("logs/{file}")), "\n") {
+        lines = lines + 1
+        match read(line) {
+            some(hit) => {
+                let before = match people[hit.address] { some(s) => s, none => empty(hit.address) }
+                people = put(people, hit.address, judged(before, hit))
+            }
+            none => { unread = unread + 1 }
+        }
+    }
+    let suspects = worst(people)
+    let count = len(suspects)
+    fs.write("out/report.html", str_of(Report { file: file, lines: lines, unread: unread, suspects: suspects }))
+    fs.write("out/report.json", json(Report { file: file, lines: lines, unread: unread, suspects: suspects }))
+    print("{lines} lines, {unread} not understood, {count} suspects")
+    for s in suspects {
+        let points = s.points
+        let address = s.address
+        let reasons = text.join(s.reasons, ", ")
+        print("{points}\t{address}\t{reasons}")
+    }
+}
+
+fn worst(people: Map[Suspect]) -> List[Suspect] {
+    let sizes = []
+    for address, s in people {
+        if s.points > 0 && !list.contains(sizes, s.points) { sizes = push(sizes, s.points) }
+    }
+    let out = []
+    for size in list.reverse(list.sort(sizes)) {
+        for address, s in people {
+            if s.points == size { out = push(out, s) }
+        }
+    }
+    return out
+}
+
+fn str_of(r: Report) -> Html {
+    let rows = html("")
+    for s in r.suspects {
+        let points = s.points
+        let address = s.address
+        let reasons = text.join(s.reasons, ", ")
+        let requests = s.requests
+        let example = s.example
+        rows = html("{rows}<tr><td class=\"n hot\">{points}</td><td class=\"day\">{address}</td><td>{reasons}</td><td class=\"n\">{requests}</td><td class=\"any\">{example}</td></tr>\n")
+    }
+    let file = r.file
+    let lines = r.lines
+    let unread = r.unread
+    let count = len(r.suspects)
+    let table = html("<p class=\"none\">Nothing in this log looks like an attack.</p>")
+    if count > 0 { table = html("<div class=\"wide\"><table><thead><tr><th class=\"n\">Points</th><th>Address</th><th>What they tried</th><th class=\"n\">Requests</th><th>For example</th></tr></thead><tbody>{rows}</tbody></table></div>") }
+    return kit.sheet("Watchtower", "Attackers in {file}", html(""), html("<p>Suspects: {count}. Lines: {lines}, and {unread} of them could not be read.</p>{table}"))
+}

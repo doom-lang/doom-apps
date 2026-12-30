@@ -1,0 +1,64 @@
+// The app from the outside: requests go in, pages come out. Each test begins with an empty database.
+module main_test
+import main
+needs db
+
+struct Row { id: Id }
+
+fn request(path: Map[Str], form: Map[Str]) -> Request {
+    return Request { method: "POST", path: path, query: map(), form: form, headers: map(), body: "" }
+}
+
+fn at(invoice: Str) -> Map[Str] { return put(map(), "invoice", invoice) }
+
+fn anns_invoice() -> Str {
+    main.main()
+    main.add_customer(request(map(), put(put(map(), "name", "Tea & Co"), "email", "tea@example.com")), "ann")
+    let customer = str(db.query[Row]("SELECT id FROM customers WHERE owner = 'ann'")[0].id)
+    main.add_invoice(request(map(), put(put(put(map(), "customer", customer), "title", "December"), "percent", "20")), "ann")
+    return str(db.query[Row]("SELECT id FROM invoices WHERE owner = 'ann'")[0].id)
+}
+
+fn add(invoice: Str, who: Str, what: Str, amount: Str, price: Str) {
+    main.add_line(request(at(invoice), put(put(put(map(), "what", what), "amount", amount), "price", price)), who)
+}
+
+fn count() -> Int { return len(db.query("SELECT what FROM lines")) }
+
+fn test_a_line_is_added() -> Bool {
+    add(anns_invoice(), "ann", "Tea", "3", "4.50")
+    return count() == 1
+}
+
+fn test_bob_cannot_add_to_the_invoice_of_ann() -> Bool {
+    add(anns_invoice(), "bob", "Gift", "1", "1")
+    return count() == 0
+}
+
+fn test_bob_sees_the_same_as_for_an_invoice_that_does_not_exist() -> Bool {
+    let id = anns_invoice()
+    return main.show_invoice(request(at(id), map()), "bob") == main.show_invoice(request(at(str(id.new())), map()), "bob")
+}
+
+fn test_bob_cannot_use_a_customer_of_ann() -> Bool {
+    anns_invoice()
+    let customer = str(db.query[Row]("SELECT id FROM customers WHERE owner = 'ann'")[0].id)
+    main.add_invoice(request(map(), put(put(put(map(), "customer", customer), "title", "Mine now"), "percent", "0")), "bob")
+    return len(db.query("SELECT title FROM invoices WHERE owner = 'bob'")) == 0
+}
+
+fn test_a_paid_invoice_is_closed() -> Bool {
+    let id = anns_invoice()
+    main.mark_paid(request(at(id), map()), "ann")
+    add(id, "ann", "Late", "1", "1")
+    return count() == 0
+}
+
+// Whatever somebody sends as a line, the app answers, and only sensible lines are kept.
+fn test_no_line_breaks_the_app(what: Str, amount: Str, price: Str) -> Bool {
+    let id = anns_invoice()
+    add(id, "ann", what, amount, price)
+    main.home(request(map(), map()), "ann")
+    main.show_invoice(request(at(id), map()), "ann")
+    return count() <= 1
+}

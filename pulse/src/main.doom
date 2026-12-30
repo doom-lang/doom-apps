@@ -1,0 +1,65 @@
+// Pulse: are my sites up, and do they still say what they should? For a build server, after each deployment.
+//
+//   doom run pulse.doomed                      all of them
+//   doom run pulse.doomed --input site=github  one of them
+//
+// It looks at all of them, and then ends with exit code 3 if one was down or wrong, so that the build stops too.
+module main
+needs net("https://github.com"), net("https://rust-lang.org"), net("https://www.anahatmudgal.com")
+
+struct Seen { status: Int, body: Str, took: Int }
+
+// Only literal addresses, so nobody can point this program at another server. None if a server does not answer.
+fn fetch(site: Str) -> Option[Response]
+    requires list.contains(sites(), site)
+{
+    if site == "github" { return http.try_get("https://github.com/about") }
+    if site == "rust" { return http.try_get("https://rust-lang.org/") }
+    return http.try_get("https://www.anahatmudgal.com/")
+}
+
+fn sites() -> List[Str] { return ["github", "rust", "portfolio"] }
+
+fn expected(site: Str) -> Str {
+    if site == "github" { return "GitHub" }
+    if site == "rust" { return "Rust" }
+    return "Anahat"
+}
+
+fn checked(site: Str) -> Bool {
+    let start = time.monotonic()
+    match fetch(site) {
+        some(r) => {
+            let ms = time.monotonic() - start
+            let status = r.status
+            if status == 200 && text.contains(r.body, expected(site)) {
+                print("up    {site}\t{ms} ms")
+                return true
+            }
+            print("WRONG {site}\tstatus {status}, or not the page we know")
+        }
+        none => print("DOWN  {site}\tno answer")
+    }
+    return false
+}
+
+// The machine holds the sites to this, so that the program ends with exit code 3 if one is down.
+fn finish(down: Int)
+    requires down == 0
+{
+    print("all up")
+}
+
+fn main() {
+    let wanted = input("site")
+    let down = 0
+    // A name with a typing error would check nothing, and "all up" would be a lie.
+    if wanted != "" && !list.contains(sites(), wanted) {
+        print("WRONG {wanted}\tno site has this name")
+        down = 1
+    }
+    for site in sites() {
+        if (wanted == "" || wanted == site) && !checked(site) { down = down + 1 }
+    }
+    finish(down)
+}

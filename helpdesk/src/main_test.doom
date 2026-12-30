@@ -1,0 +1,57 @@
+module main_test
+import main
+needs db
+
+struct Row { id: Id }
+
+fn request(ticket: Str, form: Map[Str]) -> Request {
+    return Request { method: "POST", path: put(map(), "ticket", ticket), query: map(), form: form, headers: map(), body: "" }
+}
+
+fn tables() {
+    db.exec("CREATE TABLE tickets (id TEXT PRIMARY KEY, name TEXT, subject TEXT, opened INTEGER, closed INTEGER, waiting INTEGER)")
+    db.exec("CREATE TABLE messages (ticket_id TEXT, staff INTEGER, text TEXT, sent INTEGER)")
+}
+
+fn opened() -> Str {
+    tables()
+    main.open_ticket(request("x", put(put(put(map(), "name", "Ann"), "subject", "Printer"), "text", "It smokes.")))
+    return str(db.query[Row]("SELECT id FROM tickets")[0].id)
+}
+
+fn says(text: Str) -> Map[Str] { return put(map(), "text", text) }
+
+fn messages() -> Int { return len(db.query("SELECT text FROM messages")) }
+
+fn test_a_ticket_has_a_first_message() -> Bool {
+    opened()
+    return messages() == 1
+}
+
+fn test_an_empty_ticket_is_not_opened() -> Bool {
+    tables()
+    main.open_ticket(request("x", says("  ")))
+    return messages() == 0
+}
+
+fn test_both_sides_can_write() -> Bool {
+    let id = opened()
+    main.answer(request(id, says("Unplug it.")), "staff")
+    main.write_back(request(id, says("Thank you!")))
+    return messages() == 3
+}
+
+fn test_nobody_writes_to_a_closed_ticket() -> Bool {
+    let id = opened()
+    main.close(request(id, map()), "staff")
+    main.answer(request(id, says("One more thing")), "staff")
+    main.write_back(request(id, says("Me too")))
+    return messages() == 1
+}
+
+// A guessed link finds nothing, whatever it is.
+fn test_a_guess_finds_nothing(guess: Str) -> Bool {
+    opened()
+    main.write_back(request(guess, says("hello")))
+    return messages() == 1
+}

@@ -1,0 +1,8 @@
+[package]
+name = "pulse"
+version = "1.0.0"
+entry = "src/main.doom"
+
+# The complete list of servers that this program can ever talk to.
+[grants]
+net = ["https://github.com", "https://rust-lang.org", "https://www.anahatmudgal.com"]

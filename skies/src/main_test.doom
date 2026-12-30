@@ -1,0 +1,12 @@
+module main_test
+import main
+
+fn test_temperatures_are_rounded() -> Bool {
+    let days = [some("12.5"), some("-0.4"), none, some("cold")]
+    return main.whole(days, 0) == "13" && main.whole(days, 1) == "0" && main.whole(days, 2) == "-" && main.whole(days, 3) == "-" && main.whole(days, 9) == "-"
+}
+
+fn test_no_answer_breaks_a_row(s: Str, i: Int) -> Bool {
+    if i < 0 { return true }
+    return main.whole([some(s)], i) != ""
+}
