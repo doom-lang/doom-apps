@@ -1,0 +1,20 @@
+// Programs and agents that may ask. The database holds a mark of each token that only this program can make, so whoever
+// reads it cannot call with what is in there.
+module clients
+needs db, secrets("TOKEN_KEY")
+
+struct Client { name: Str }
+
+// This is the only time that anybody sees the token.
+pub fn add(name: Str) -> Str {
+    let token = random.bytes(32)
+    let mark = hmac(secret("TOKEN_KEY"), "Bearer {token}")
+    db.exec("INSERT INTO clients (mark, name) VALUES ({mark}, {name})")
+    return token
+}
+
+pub fn find(authorization: Str) -> Option[Str] {
+    let mark = hmac(secret("TOKEN_KEY"), authorization)
+    for client in db.query[Client]("SELECT name FROM clients WHERE mark = {mark}") { return some(client.name) }
+    return none
+}

@@ -1,0 +1,331 @@
+// Draws charts from numbers, with markup and classes only. Each function gives a whole figure. The style for it is
+// charts() in ui_style.doom.
+module ui_chart
+import ui_text
+
+// Larger numbers are drawn as if they had this size, so that nothing here can overflow.
+const LARGEST = 100000000000000000
+
+// How a number is written: with a sign in front or a unit behind it. `cents` says that it counts hundredths.
+pub struct Format { sign: Str, unit: Str, cents: Bool }
+
+// A row of a chart, with one number for each name.
+pub struct Row { label: Str, values: List[Int] }
+
+pub struct Words { table: Str, other: Str }
+
+pub fn shown(n: Int, f: Format) -> Str {
+    let number = if f.cents { ui_text.money(n, f.sign) } else { ui_text.count(n) }
+    return if f.unit == "" { number } else { "{number} {f.unit}" }
+}
+
+// The same where there is little room.
+fn tick(n: Int, f: Format) -> Str {
+    if !f.cents { return ui_text.short(n) }
+    if n % 100 != 0 { return ui_text.money(n, f.sign) }
+    let whole = ui_text.short(n / 100)
+    return if n < 0 { text.replace(whole, "-", "-{f.sign}") } else { "{f.sign}{whole}" }
+}
+
+fn within(n: Int) -> Int {
+    if n > LARGEST { return LARGEST }
+    return if n < -LARGEST { -LARGEST } else { n }
+}
+
+fn total(values: List[Int]) -> Int {
+    let sum = 0
+    for value in values { if value > 0 { sum = within(sum + within(value)) } }
+    return sum
+}
+
+// The part of `most` that `n` is, from 0 to 1000.
+pub fn share(n: Int, most: Int) -> Int
+    ensures result >= 0 && result <= 1000
+{
+    if n <= 0 || most <= 0 { return 0 }
+    if n >= most { return 1000 }
+    return if most > 1000000000000 { n / (most / 1000 + 1) } else { n * 1000 / most }
+}
+
+// A share as classes: one for each digit. The second number of a mark has letters of its own.
+fn one(n: Int) -> Str {
+    let h = n / 100
+    let t = n / 10 % 10
+    let u = n % 10
+    return "h{h} t{t} u{u}"
+}
+
+fn both(from: Int, to: Int) -> Str {
+    let first = one(from)
+    let i = to / 100
+    let s = to / 10 % 10
+    let w = to % 10
+    return "{first} i{i} s{s} w{w}"
+}
+
+// The smallest round number that is not below n.
+fn round(n: Int) -> Int {
+    let unit = 1
+    while unit * 10 < n { unit = unit * 10 }
+    for tenths in [10, 15, 20, 25, 30, 40, 50, 60, 80] {
+        if unit * tenths / 10 >= n && unit * tenths % 10 == 0 { return unit * tenths / 10 }
+    }
+    return unit * 10
+}
+
+struct Scale { low: Int, step: Int }
+
+// Four equal steps from a round number to another one, with 0 on a line.
+fn scale(rows: List[Row]) -> Scale {
+    let low = 0
+    let high = 1
+    for row in rows {
+        for value in row.values {
+            let value = within(value)
+            if value > high { high = value }
+            if value < low { low = value }
+        }
+    }
+    let step = round((high - low + 3) / 4)
+    while low / step * step + 4 * step < high { step = round(step + 1) }
+    return Scale { low: low / step * step, step: step }
+}
+
+fn figure(title: Str, body: List[Html]) -> Html {
+    return html("<figure class=\"card stack chart\"><figcaption>{title}</figcaption>{body}</figure>")
+}
+
+fn key(names: List[Str]) -> Html {
+    let items = [key_item(at + 1, names[at]) for at in list.range(0, len(names))]
+    return html("<ul class=\"key\">{items}</ul>")
+}
+
+fn key_item(colour: Int, name: Str) -> Html {
+    let colour = hue(colour)
+    return html("<li><i class=\"dot {colour}\"></i>{name}</li>")
+}
+
+// There are six colours that everybody can tell apart. More series than that share them.
+fn hue(series: Int) -> Str {
+    let at = if series == 0 { 0 } else { (series - 1) % 6 + 1 }
+    return "c{at}"
+}
+
+// The value of a series in a row, or 0 if the row is too short.
+fn value(row: Row, series: Int) -> Int {
+    return if series < len(row.values) { row.values[series] } else { 0 }
+}
+
+// The numbers behind a chart, for everybody who reads them better in a table.
+fn numbers(title: Str, f: Format, names: List[Str], rows: List[Row], words: Words) -> Html {
+    let heads = [html("<th scope=\"col\">{name}</th>") for name in names]
+    let lines = [line(row, f, len(names)) for row in rows]
+    let right = text.join(["n{at}" for at in list.range(2, len(names) + 2)], " ")
+    return html("""
+        <details class="more"><summary>{words.table}</summary><div class="wide" tabindex="0" role="region" aria-label="{title}"><table class="{right}"><thead><tr><td></td>{heads}</tr></thead><tbody>{lines}</tbody></table></div></details>
+        """)
+}
+
+fn line(row: Row, f: Format, count: Int) -> Html {
+    let cells = [cell(value(row, at), f) for at in list.range(0, count)]
+    return html("<tr><th scope=\"row\">{row.label}</th>{cells}</tr>")
+}
+
+fn cell(n: Int, f: Format) -> Html {
+    let text = shown(n, f)
+    return html("<td>{text}</td>")
+}
+
+// Lying bars, one for each row, with the number at the end.
+pub fn bars(title: Str, f: Format, rows: List[Row]) -> Html {
+    let most = 0
+    for row in rows { if value(row, 0) > most { most = value(row, 0) } }
+    let lines = [bar(row, most, f) for row in rows]
+    return figure(title, [html("<table class=\"bars\"><tbody>{lines}</tbody></table>")])
+}
+
+fn bar(row: Row, most: Int, f: Format) -> Html {
+    let size = one(share(value(row, 0), most))
+    let text = shown(value(row, 0), f)
+    return html("<tr><th scope=\"row\">{row.label}</th><td><i class=\"v bar c0 {size}\"></i>{text}</td></tr>")
+}
+
+// Lying bars, each one made of parts.
+pub fn stacked(title: Str, f: Format, names: List[Str], rows: List[Row], words: Words) -> Html {
+    let most = 0
+    for row in rows { if total(row.values) > most { most = total(row.values) } }
+    let lines = [stack(row, most, f, names) for row in rows]
+    let table = html("<table class=\"bars\"><tbody>{lines}</tbody></table>")
+    return figure(title, [key(names), table, numbers(title, f, names, rows, words)])
+}
+
+fn stack(row: Row, most: Int, f: Format, names: List[Str]) -> Html {
+    let all = total(row.values)
+    let size = one(share(all, most))
+    let text = shown(all, f)
+    let pieces = [piece(at, names[at], value(row, at), all, f) for at in list.range(0, len(names)) if value(row, at) > 0]
+    return html("<tr><th scope=\"row\">{row.label}</th><td><span class=\"v bar many {size}\">{pieces}</span>{text}</td></tr>")
+}
+
+fn piece(at: Int, name: Str, n: Int, all: Int, f: Format) -> Html {
+    let size = one(share(n, all))
+    let colour = hue(at + 1)
+    let text = shown(n, f)
+    return html("<i class=\"v {colour} {size}\" title=\"{name}: {text}\"></i>")
+}
+
+// Standing bars, for what happened one after the other.
+pub fn columns(title: Str, f: Format, rows: List[Row], words: Words) -> Html {
+    let s = scale([row with { values: [n for n in row.values if n > 0] } for row in rows])
+    let slots = [column(row, s, f) for row in rows]
+    let drawn = plot(rows, s, f, html("<div class=\"slots\">{slots}</div>"))
+    return figure(title, [drawn, numbers(title, f, [title], rows, words)])
+}
+
+fn column(row: Row, s: Scale, f: Format) -> Html {
+    let size = one(share(value(row, 0), 4 * s.step))
+    let text = shown(value(row, 0), f)
+    return html("<div><i class=\"v bar c0 {size}\"></i><span>{row.label}: <b>{text}</b></span></div>")
+}
+
+// One line for each name. `area` fills what lies below, which is only right for a single line from 0.
+pub fn lines(title: Str, f: Format, names: List[Str], rows: List[Row], area: Bool, words: Words) -> Html {
+    let s = scale(rows)
+    let single = len(names) == 1
+    let curves = [curve(rows, at, s, single, "") for at in list.range(0, len(names))]
+    let below = if area { curve(rows, 0, s, single, "area") } else { html("") }
+    let slots = [points(row, names, s, f, single) for row in rows]
+    let drawn = plot(rows, s, f, html("{below}{curves}<div class=\"slots\">{slots}</div>"))
+    let table = numbers(title, f, names, rows, words)
+    return figure(title, if single { [drawn, table] } else { [key(names), drawn, table] })
+}
+
+fn curve(rows: List[Row], series: Int, s: Scale, single: Bool, class: Str) -> Html {
+    let heights = [height(value(row, series), s) for row in rows]
+    let marks = [html("<i class=\"v {size}\"></i>") for size in between(heights)]
+    let colour = if single { hue(0) } else { hue(series + 1) }
+    return html("<div class=\"curve {colour} {class}\">{marks}</div>")
+}
+
+// The two ends of each piece of a line.
+fn between(heights: List[Int]) -> List[Str] {
+    return [both(heights[at - 1], heights[at]) for at in list.range(1, len(heights))]
+}
+
+fn height(n: Int, s: Scale) -> Int { return share(within(n) - s.low, 4 * s.step) }
+
+fn points(row: Row, names: List[Str], s: Scale, f: Format, single: Bool) -> Html {
+    let marks = [point(height(value(row, at), s), if single { 0 } else { at + 1 }) for at in list.range(0, len(names))]
+    let said = [said(names[at], shown(value(row, at), f), if single { 0 } else { at + 1 }) for at in list.range(0, len(names))]
+    return html("<div>{marks}<span>{row.label}{said}</span></div>")
+}
+
+fn point(height: Int, series: Int) -> Html {
+    let size = one(height)
+    let colour = hue(series)
+    return html("<i class=\"v point {colour} {size}\"></i>")
+}
+
+fn said(name: Str, text: Str, series: Int) -> Html {
+    if series == 0 { return html(": <b>{text}</b>") }
+    let colour = hue(series)
+    return html("<br><i class=\"dot {colour}\"></i>{name}: <b>{text}</b>")
+}
+
+// The numbers at the side, the drawing, and the names below. All of it stands in the table as well, so it is not read out.
+fn plot(rows: List[Row], s: Scale, f: Format, drawing: Html) -> Html {
+    let steps = [tick(s.low + s.step * at, f) for at in list.reverse(list.range(0, 5))]
+    let ticks = [html("<span>{step}</span>") for step in steps]
+    let widest = 1
+    for row in rows { if len(row.label) > widest { widest = len(row.label) } }
+    // How many names fit side by side in a wide chart and in a narrow one. The narrow one leaves out some of the same.
+    let far = every(len(rows), 75 / (widest + 2))
+    let near = (every(len(rows), 40 / (widest + 2)) + far - 1) / far * far
+    let names = [name(rows[at].label, at % far == 0, at % near == 0) for at in list.range(0, len(rows))]
+    return html("""
+        <div class="plot" aria-hidden="true"><div class="axis">{ticks}</div><div class="space">{drawing}</div><div class="names">{names}</div></div>
+        """)
+}
+
+fn every(count: Int, room: Int) -> Int {
+    return if room < 1 { count + 1 } else { (count + room - 1) / room + if count == 0 { 1 } else { 0 } }
+}
+
+fn name(label: Str, far: Bool, near: Bool) -> Html {
+    if near { return html("<b>{label}</b>") }
+    return if far { html("<b class=\"far\">{label}</b>") } else { html("<b></b>") }
+}
+
+// A ring of at most six parts. What is left over from the sixth on becomes one part.
+pub fn donut(title: Str, f: Format, rows: List[Row], words: Words) -> Html {
+    let parts = rows
+    if len(rows) > 6 {
+        let rest = total([value(row, 0) for row in list.slice(rows, 5, len(rows))])
+        parts = push(list.slice(rows, 0, 5), Row { label: words.other, values: [rest] })
+    }
+    let all = total([value(row, 0) for row in parts])
+    let arcs = html("")
+    let lines = html("")
+    let before = 0
+    for at in list.range(0, len(parts)) {
+        let n = value(parts[at], 0)
+        let sum = if n > 0 { within(before + within(n)) } else { before }
+        let place = both(share(before, all), share(sum, all))
+        let colour = hue(at + 1)
+        if n > 0 { arcs = html("{arcs}<i class=\"v {colour} {place}\"></i>") }
+        let text = shown(n, f)
+        let part = (share(n, all) + 5) / 10
+        let label = parts[at].label
+        lines = html("""
+            {lines}<tr><th scope="row"><i class="dot {colour}"></i>{label}</th><td>{text}</td><td>{part}%</td></tr>
+            """)
+        before = sum
+    }
+    let middle = tick(all, f)
+    return figure(title, [html("""
+        <div class="ring"><div class="donut" aria-hidden="true">{arcs}{middle}</div><table class="n2 n3"><tbody>{lines}</tbody></table></div>
+        """)])
+}
+
+// A table whose cells are darker the larger their number is.
+pub fn heat(title: Str, f: Format, names: List[Str], rows: List[Row]) -> Html {
+    let most = 0
+    for row in rows { for n in row.values { if n > most { most = n } } }
+    let heads = [html("<th scope=\"col\">{name}</th>") for name in names]
+    let lines = [warm(row, len(names), most, f) for row in rows]
+    return figure(title, [html("""
+        <div class="wide" tabindex="0" role="region" aria-label="{title}"><table class="heat"><thead><tr><td></td>{heads}</tr></thead><tbody>{lines}</tbody></table></div>
+        """)])
+}
+
+fn warm(row: Row, count: Int, most: Int, f: Format) -> Html {
+    let cells = [warm_cell(value(row, at), most, f) for at in list.range(0, count)]
+    return html("<tr><th scope=\"row\">{row.label}</th>{cells}</tr>")
+}
+
+fn warm_cell(n: Int, most: Int, f: Format) -> Html {
+    let level = if n > 0 { 1 + share(n, most) * 4 / 1001 } else { 0 }
+    let text = shown(n, f)
+    return html("<td class=\"k{level}\">{text}</td>")
+}
+
+// A few small bars that fit into a line of text or a cell of a table.
+pub fn spark(label: Str, values: List[Int]) -> Html {
+    let low = least(values)
+    let most = 0
+    for n in values { if within(n) - low > most { most = within(n) - low } }
+    let marks = [mark(share(within(n) - low, most)) for n in values]
+    return html("<span class=\"spark\" role=\"img\" aria-label=\"{label}\">{marks}</span>")
+}
+
+// Bars begin at 0, or at the smallest number if that is below it.
+fn least(values: List[Int]) -> Int {
+    let low = 0
+    for n in values { if within(n) < low { low = within(n) } }
+    return low
+}
+
+fn mark(size: Int) -> Html {
+    let level = size * 8 / 1001 + 1
+    return html("<i class=\"y{level}\"></i>")
+}

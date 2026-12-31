@@ -1,46 +1,75 @@
-// Pulse: are my sites up, and do they still say what they should? For a build server, after each deployment.
+// Pulse: are my sites up, do they still say what they should, and are they as fast as usual? For a build server, after
+// each deployment.
 //
-//   doom run pulse.doomed                      all of them
-//   doom run pulse.doomed --input site=github  one of them
+//   doom run pulse.doomed --db pulse.db                      all of them
+//   doom run pulse.doomed --db pulse.db --input site=github  one of them
 //
 // It looks at all of them, and then ends with exit code 3 if one was down or wrong, so that the build stops too.
 module main
-needs net("https://github.com"), net("https://rust-lang.org"), net("https://www.anahatmudgal.com")
+needs db, net("https://github.com"), net("https://rust-lang.org"), net("https://www.anahatmudgal.com")
 
-struct Seen { status: Int, body: Str, took: Int }
+enum Site { GitHub, Rust, Portfolio }
 
-// Only literal addresses, so nobody can point this program at another server. None if a server does not answer.
-fn fetch(site: Str) -> Option[Response]
-    requires list.contains(sites(), site)
-{
-    if site == "github" { return http.try_get("https://github.com/about") }
-    if site == "rust" { return http.try_get("https://rust-lang.org/") }
-    return http.try_get("https://www.anahatmudgal.com/")
-}
+pub enum State { Up, Slow, Wrong, Down }
 
-fn sites() -> List[Str] { return ["github", "rust", "portfolio"] }
+struct Look { site: Str, state: State, ms: Int }
+struct Took { ms: Int }
 
-fn expected(site: Str) -> Str {
-    if site == "github" { return "GitHub" }
-    if site == "rust" { return "Rust" }
-    return "Anahat"
-}
+// How many looks it takes to know what is usual, and how many of them count.
+const ENOUGH = 5
+const RECENT = 20
 
-fn checked(site: Str) -> Bool {
-    let start = time.monotonic()
-    match fetch(site) {
-        some(r) => {
-            let ms = time.monotonic() - start
-            let status = r.status
-            if status == 200 && text.contains(r.body, expected(site)) {
-                print("up    {site}\t{ms} ms")
-                return true
-            }
-            print("WRONG {site}\tstatus {status}, or not the page we know")
-        }
-        none => print("DOWN  {site}\tno answer")
+migrate "001 looks" { db.exec("CREATE TABLE looks (site TEXT NOT NULL, at INTEGER NOT NULL, ms INTEGER NOT NULL)") }
+
+// Only literal addresses, so nobody can point this program at another server. None if a server does not answer. A site
+// without an address here does not compile.
+fn fetch(site: Site) -> Option[Response] {
+    return match site {
+        GitHub => http.try_get("https://github.com/about"),
+        Rust => http.try_get("https://rust-lang.org/"),
+        Portfolio => http.try_get("https://www.anahatmudgal.com/")
     }
-    return false
+}
+
+// What stands on the right page.
+fn expected(site: Site) -> Str { return match site { GitHub => "GitHub", Rust => "Rust", Portfolio => "Anahat" } }
+
+// The one in the middle, so that a single slow day does not change what is usual.
+pub fn usual(took: List[Int]) -> Int
+    requires len(took) > 0
+    ensures list.contains(took, result)
+{
+    return list.sort(took)[len(took) / 2]
+}
+
+pub fn judged(ok: Bool, ms: Int, before: List[Int]) -> State {
+    if !ok { return State.Wrong }
+    if len(before) < ENOUGH { return State.Up }
+    let usual = usual(before)
+    return if ms / 3 > usual && ms - 500 > usual { State.Slow } else { State.Up }
+}
+
+fn look(site: Site) -> Look {
+    let name = text.lower(Site.name(site))
+    let start = time.monotonic()
+    let answer = fetch(site) else { return Look { site: name, state: State.Down, ms: 0 } }
+    let ms = time.monotonic() - start
+    let before = [t.ms for t in db.query[Took]("SELECT ms FROM looks WHERE site = {name} ORDER BY at DESC LIMIT {RECENT}")]
+    let state = judged(answer.status == 200 && text.contains(answer.body, expected(site)), ms, before)
+    if state != State.Wrong {
+        let now = time.now()
+        db.exec("INSERT INTO looks (site, at, ms) VALUES ({name}, {now}, {ms})")
+    }
+    return Look { site: name, state: state, ms: ms }
+}
+
+fn show(l: Look) {
+    match l.state {
+        Up => print("up     {l.site}\t{l.ms} ms"),
+        Slow => print("SLOW   {l.site}\t{l.ms} ms, much more than usual"),
+        Wrong => print("WRONG  {l.site}\tnot the page we know"),
+        Down => print("DOWN   {l.site}\tno answer")
+    }
 }
 
 // The machine holds the sites to this, so that the program ends with exit code 3 if one is down.
@@ -51,15 +80,15 @@ fn finish(down: Int)
 }
 
 fn main() {
-    let wanted = input("site")
-    let down = 0
+    let wanted = text.lower(input("site"))
+    let sites = [site for site in Site.all() if wanted == "" || text.lower(Site.name(site)) == wanted]
     // A name with a typing error would check nothing, and "all up" would be a lie.
-    if wanted != "" && !list.contains(sites(), wanted) {
-        print("WRONG {wanted}\tno site has this name")
-        down = 1
-    }
-    for site in sites() {
-        if (wanted == "" || wanted == site) && !checked(site) { down = down + 1 }
+    if len(sites) == 0 { print("WRONG  {wanted}\tno site has this name") }
+    let down = if len(sites) == 0 { 1 } else { 0 }
+    for site in sites {
+        let found = look(site)
+        show(found)
+        if found.state == State.Wrong || found.state == State.Down { down = down + 1 }
     }
     finish(down)
 }

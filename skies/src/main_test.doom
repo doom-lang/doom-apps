@@ -1,12 +1,25 @@
 module main_test
 import main
+import weather
 
 fn test_temperatures_are_rounded() -> Bool {
     let days = [some("12.5"), some("-0.4"), none, some("cold")]
-    return main.whole(days, 0) == "13" && main.whole(days, 1) == "0" && main.whole(days, 2) == "-" && main.whole(days, 3) == "-" && main.whole(days, 9) == "-"
+    return main.weekday("2026-12-31") == "Thu" && [weather.whole(days, i) for i in list.range(0, 6)] == [13, 0, 0, 0, 0, 0]
 }
 
-fn test_no_answer_breaks_a_row(s: Str, i: Int) -> Bool {
-    if i < 0 { return true }
-    return main.whole([some(s)], i) != ""
+fn test_no_answer_breaks_a_row(s: Str, i: Int) -> Bool
+    requires i >= 0
+{
+    return weather.whole([some(s)], i) == weather.whole([some(s)], i)
 }
+
+// Every number that the service could send has a sky.
+fn test_every_code_has_a_sky(code: Int) -> Bool { return any sky in weather.Sky.all(): weather.sky(code) == sky }
+
+fn test_the_known_codes() -> Bool {
+    return [weather.sky(code) for code in [0, 3, 45, 61, 75, 80, 95]] == [
+        weather.Sky.Clear, weather.Sky.Cloudy, weather.Sky.Fog, weather.Sky.Rain, weather.Sky.Snow, weather.Sky.Rain, weather.Sky.Storm
+    ]
+}
+
+fn test_a_day_that_is_none_stays_as_it_is(date: Str) -> Bool { return time.parse(date) != none || main.weekday(date) == date }

@@ -1,0 +1,415 @@
+// What a page is put together from: texts, moments, cards, notices, tabs, buttons, windows and tables.
+module ui_part
+import ui_chart
+import ui_text
+
+pub enum Tone { Plain, Accent, Good, Warn, Bad }
+
+pub enum Look { Main, Second, Calm, Danger }
+
+fn tone_class(t: Tone) -> Str {
+    return text.lower(Tone.name(t))
+}
+
+fn look_class(l: Look) -> Str {
+    return text.lower(Look.name(l))
+}
+
+// The words that the library writes itself. For another language, change them in one function of the program and give them to
+// `site` and `form`, and to the functions whose names end in `_in`. `#1` and `#2` stand for numbers.
+pub struct Words {
+    skip: Str, menu: Str, sign_out: Str, close: Str, cancel: Str, clear: Str, empty: Str, previous: Str, next: Str, table: Str, other: Str,
+    failed: Str, check: Str, missing: Str, choose: Str, choose_one: Str, long: Str, short: Str, number: Str, email: Str, date: Str,
+    months: Str, now: Str, minute: Str, minutes: Str, hour: Str, hours: Str, day: Str, days: Str
+}
+
+pub fn words() -> Words {
+    return Words {
+        skip: "Skip to content",
+        menu: "Menu",
+        sign_out: "Sign out",
+        close: "Close",
+        cancel: "Cancel",
+        clear: "Clear",
+        empty: "Nothing here yet.",
+        previous: "Previous",
+        next: "Next",
+        table: "Show the numbers",
+        other: "Other",
+        failed: "That did not work. Please try it again.",
+        check: "Please check this:",
+        missing: "Please fill in this field.",
+        choose: "Please choose",
+        choose_one: "Please choose one of these.",
+        long: "Please use at most #2 characters.",
+        short: "Please use at least #1 characters.",
+        number: "Please write a number from #1 to #2.",
+        email: "Please write an address such as ann@example.com.",
+        date: "Please write a day such as 2026-12-30.",
+        months: "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec",
+        now: "just now",
+        minute: "1 minute ago",
+        minutes: "#1 minutes ago",
+        hour: "1 hour ago",
+        hours: "#1 hours ago",
+        day: "1 day ago",
+        days: "#1 days ago"
+    }
+}
+
+fn names(words: Words) -> ui_text.Names {
+    return ui_text.Names {
+        months: words.months,
+        now: words.now,
+        minute: words.minute,
+        minutes: words.minutes,
+        hour: words.hour,
+        hours: words.hours,
+        day: words.day,
+        days: words.days
+    }
+}
+
+// An address with its text, for the navigation, a path, tabs and menus. `note` is a short word or number behind it.
+pub struct Link { url: Str, text: Str, note: Str }
+
+pub fn to(url: Str, text: Str) -> Link { return Link { url: url, text: text, note: "" } }
+
+// Texts
+
+pub fn say(text: Str) -> Html { return html("{text}") }
+
+pub fn p(text: Str) -> Html { return html("<p>{text}</p>") }
+
+// What somebody typed into a large field, with its line ends.
+pub fn typed(text: Str) -> Html { return html("<p class=\"lines\">{text}</p>") }
+
+pub fn quiet(text: Str) -> Html { return html("<p class=\"quiet\">{text}</p>") }
+
+pub fn strong(text: Str) -> Html { return html("<strong>{text}</strong>") }
+
+pub fn code(text: Str) -> Html { return html("<code>{text}</code>") }
+
+pub fn code_block(text: Str) -> Html { return html("<pre tabindex=\"0\"><code>{text}</code></pre>") }
+
+// `text.url("/orders/{id}")` makes the address of one of many.
+pub fn link(url: Str, text: Str) -> Html { return html("<a href=\"{url}\">{text}</a>") }
+
+// Numbers and moments. Those that give a Str can also stand in the middle of a text.
+
+pub fn count(n: Int) -> Str { return ui_text.count(n) }
+
+pub fn money(cents: Int, sign: Str) -> Str { return ui_text.money(cents, sign) }
+
+pub fn day(ms: Int) -> Str { return day_in(words(), ms) }
+
+pub fn day_in(words: Words, ms: Int) -> Str { return ui_text.day(names(words), ms) }
+
+// 2026-12-30, the form that the value of a date field has.
+pub fn iso_day(ms: Int) -> Str { return ui_text.iso_day(ms) }
+
+pub fn time(ms: Int) -> Html { return time_in(words(), ms) }
+
+pub fn time_in(words: Words, ms: Int) -> Html {
+    let moment = ui_text.moment(names(words), ms)
+    return html("<time datetime=\"{moment.exact}\">{moment.shown}</time>")
+}
+
+pub fn ago(ms: Int, now: Int) -> Html { return ago_in(words(), ms, now) }
+
+pub fn ago_in(words: Words, ms: Int, now: Int) -> Html {
+    let names = names(words)
+    let text = ui_text.ago(names, ms, now)
+    let moment = ui_text.moment(names, ms)
+    return html("<time datetime=\"{moment.exact}\" title=\"{moment.shown}\">{text}</time>")
+}
+
+// Parts
+
+pub fn stack(items: List[Html]) -> Html { return html("<div class=\"stack\">{items}</div>") }
+
+// Side by side, at most `columns` in a row and fewer where there is no room.
+pub fn grid(columns: Int, items: List[Html]) -> Html
+    requires columns >= 1 && columns <= 6
+{
+    return html("<div class=\"grid g{columns}\">{items}</div>")
+}
+
+// Two columns, of which the first is twice as wide. One below the other on a telephone.
+pub fn split(wide: List[Html], narrow: List[Html]) -> Html {
+    return html("<div class=\"stack split\"><div class=\"stack\">{wide}</div><div class=\"stack\">{narrow}</div></div>")
+}
+
+// Buttons or other small things in one row.
+pub fn actions(items: List[Html]) -> Html { return html("<div class=\"row\">{items}</div>") }
+
+pub fn section(title: Str, body: List[Html]) -> Html {
+    return html("<section class=\"stack part\"><h2>{title}</h2>{body}</section>")
+}
+
+// The heading of a part, with buttons beside it.
+pub fn heading(title: Str, actions: List[Html]) -> Html {
+    return html("<div class=\"title row\"><h2>{title}</h2><div class=\"row\">{actions}</div></div>")
+}
+
+pub fn card(title: Str, body: List[Html]) -> Html {
+    let title = if title == "" { html("") } else { html("<h2>{title}</h2>") }
+    return html("<section class=\"card stack\">{title}{body}</section>")
+}
+
+// The same with an id, for one of many: "order-{o.id}". A page that changes by itself then keeps each one apart.
+pub fn card_at(id: Str, title: Str, body: List[Html]) -> Html {
+    return html("<section class=\"card stack\" id=\"{id}\"><h2>{title}</h2>{body}</section>")
+}
+
+// One number that matters, such as what is still open. `note` says something about it, or is "".
+pub fn stat(label: Str, value: Str, note: Str) -> Html {
+    return html("<div class=\"card stack stat\"><span>{label}</span><b>{value}</b><span class=\"quiet\">{note}</span></div>")
+}
+
+pub struct Fact { label: Str, value: Html }
+
+pub fn fact(label: Str, value: Html) -> Fact { return Fact { label: label, value: value } }
+
+pub fn facts(facts: List[Fact]) -> Html {
+    let rows = [html("<dt class=\"quiet\">{fact.label}</dt><dd>{fact.value}</dd>") for fact in facts]
+    return html("<dl class=\"facts\">{rows}</dl>")
+}
+
+pub fn badge(tone: Tone, text: Str) -> Html {
+    let tone = tone_class(tone)
+    return html("<span class=\"badge {tone}\">{text}</span>")
+}
+
+pub fn notice(tone: Tone, title: Str, body: List[Html]) -> Html {
+    let sign = sign(tone)
+    let tone = tone_class(tone)
+    return html("<div class=\"notice {tone}\">{sign}<div><strong>{title}</strong>{body}</div></div>")
+}
+
+// The sign of a notice.
+pub fn sign(tone: Tone) -> Html {
+    return match tone {
+        Good => html("<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 13l5 5L20 6\"/></svg>"),
+        Warn => html("<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 3L2 21h20zM12 10v5M12 18v.01\"/></svg>"),
+        Bad => html("<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M8 2h8l6 6v8l-6 6H8l-6-6V8zM12 7v6M12 17v.01\"/></svg>"),
+        Plain => about(),
+        Accent => about()
+    }
+}
+
+fn about() -> Html {
+    return html("<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 11v6M12 7v.01\"/></svg>")
+}
+
+// What stands where nothing is yet, with a way to begin.
+pub fn empty(title: Str, text: Str, actions: List[Html]) -> Html {
+    let actions = if len(actions) > 0 { actions(actions) } else { html("") }
+    return html("<div class=\"stack empty\"><h2>{title}</h2><p class=\"quiet\">{text}</p>{actions}</div>")
+}
+
+// How far somebody is. `at` counts from 0.
+pub fn steps(names: List[Str], at: Int) -> Html {
+    let items = [step(names[i], i, at) for i in list.range(0, len(names))]
+    return html("<ol class=\"steps\">{items}</ol>")
+}
+
+fn step(name: Str, i: Int, at: Int) -> Html {
+    if i == at { return html("<li aria-current=\"step\">{name}</li>") }
+    return if i < at { html("<li class=\"past\">{name}</li>") } else { html("<li>{name}</li>") }
+}
+
+pub fn progress(label: Str, done: Int, most: Int) -> Html {
+    let part = (ui_chart.share(done, most) + 5) / 10
+    return html("<label class=\"meter\"><span>{label}</span><span>{part}%</span><progress value=\"{part}\" max=\"100\"></progress></label>")
+}
+
+// The first letters of a name in a square, and the name.
+pub fn person(name: Str) -> Html {
+    let letters = ui_text.initials(name)
+    return html("<span class=\"person\"><span class=\"avatar accent\" aria-hidden=\"true\">{letters}</span>{name}</span>")
+}
+
+// The letters alone, where the name stands nearby.
+pub fn avatar(name: Str) -> Html {
+    let letters = ui_text.initials(name)
+    return html("<span class=\"avatar accent\" role=\"img\" aria-label=\"{name}\" title=\"{name}\">{letters}</span>")
+}
+
+// One of the links of a navigation. `here` is the address of the page.
+pub fn entry(link: Link, here: Str) -> Html {
+    let current = if link.url == here { some("page") } else { none }
+    let note = if link.note == "" { html("") } else { html(" <small class=\"badge accent\">{link.note}</small>") }
+    return html("<a href=\"{link.url}\" aria-current=\"{current}\">{link.text}{note}</a>")
+}
+
+// Tabs that are pages of their own. `here` is the address of this one.
+pub fn tabs(links: List[Link], here: Str) -> Html {
+    let all = [entry(link, here) for link in links]
+    return html("<nav class=\"tabs\" aria-label=\"Tabs\">{all}</nav>")
+}
+
+// Tabs whose contents are all on this page. Good for a few short ones.
+pub struct Panel { title: Str, body: List[Html] }
+
+pub fn panel(title: Str, body: List[Html]) -> Panel { return Panel { title: title, body: body } }
+
+pub fn panels(id: Str, label: Str, panels: List[Panel]) -> Html {
+    let all = [one_panel(id, i, panels[i]) for i in list.range(0, len(panels))]
+    return html("<div class=\"tabs\" id=\"{id}\" role=\"group\" aria-label=\"{label}\">{all}</div>")
+}
+
+fn one_panel(id: Str, i: Int, panel: Panel) -> Html {
+    let name = "{id}-{i}"
+    let first = i == 0
+    return html("<input class=\"off\" type=\"radio\" name=\"{id}\" id=\"{name}\" checked=\"{first}\"><label for=\"{name}\">{panel.title}</label><section class=\"stack\" aria-label=\"{panel.title}\">{panel.body}</section>")
+}
+
+// A line that opens to show more.
+pub fn more(title: Str, body: List[Html]) -> Html {
+    return html("<details class=\"more\"><summary>{title}</summary><div class=\"stack\">{body}</div></details>")
+}
+
+// Buttons, and what they open
+
+pub fn go(look: Look, url: Str, text: Str) -> Html {
+    let look = look_class(look)
+    return html("<a class=\"go {look}\" href=\"{url}\">{text}</a>")
+}
+
+// A button that changes something: it sends a form of its own, so the route is a POST.
+pub fn post(look: Look, url: Str, text: Str) -> Html {
+    let look = look_class(look)
+    return html("<form method=\"post\" action=\"{url}\"><button class=\"{look}\">{text}</button></form>")
+}
+
+// A button that opens a list of links and buttons. Escape and a click elsewhere close it.
+pub fn menu(id: Str, label: Str, items: List[Html]) -> Html {
+    return html("""
+        <span><button type="button" class="second" popovertarget="{id}">{label}</button><div class="pop menu" id="{id}" popover>{items}</div></span>
+        """)
+}
+
+// A button that opens a window over the page. Browsers from before 2025 open it as a popover.
+pub fn dialog(look: Look, id: Str, label: Str, title: Str, body: List[Html]) -> Html {
+    return dialog_in(words(), look, id, label, title, body)
+}
+
+pub fn dialog_in(words: Words, look: Look, id: Str, label: Str, title: Str, body: List[Html]) -> Html {
+    let look = look_class(look)
+    // It stands last, so that the first field or button of the content gets the focus.
+    let away = html("""
+        <button type="button" class="calm away" command="close" commandfor="{id}" popovertarget="{id}" popovertargetaction="hide" aria-label="{words.close}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        """)
+    return html("""
+        <span><button type="button" class="{look}" command="show-modal" commandfor="{id}" popovertarget="{id}" aria-haspopup="dialog">{label}</button><dialog id="{id}" popover aria-labelledby="{id}-title"><div class="stack"><h2 id="{id}-title">{title}</h2>{body}</div>{away}</dialog></span>
+        """)
+}
+
+pub fn close(id: Str, text: Str) -> Html {
+    return html("""
+        <button type="button" class="second" command="close" commandfor="{id}" popovertarget="{id}" popovertargetaction="hide">{text}</button>
+        """)
+}
+
+// A button that asks first, for what cannot be undone.
+pub fn confirm(look: Look, id: Str, url: Str, label: Str, title: Str, text: Str) -> Html {
+    return confirm_in(words(), look, id, url, label, title, text)
+}
+
+pub fn confirm_in(words: Words, look: Look, id: Str, url: Str, label: Str, title: Str, text: Str) -> Html {
+    // The button in the window is the one that counts, so it is never a quiet one.
+    let send = if look == Look.Danger { look } else { Look.Main }
+    let ask = actions([close(id, words.cancel), post(send, url, label)])
+    return dialog_in(words, look, id, label, title, [p(text), ask])
+}
+
+// A word with an explanation, which a click or the Enter key opens.
+pub fn tip(id: Str, text: Str, explanation: Str) -> Html {
+    return html("""
+        <span><button type="button" class="tip" popovertarget="{id}">{text}</button><span class="pop" id="{id}" popover>{explanation}</span></span>
+        """)
+}
+
+// Tables
+
+// `sort` is the name under which the address asks for this order, or "". `phone` says whether there is room for it there.
+pub struct Column { title: Str, number: Bool, sort: Str, phone: Bool }
+
+pub fn col(title: Str) -> Column { return Column { title: title, number: false, sort: "", phone: true } }
+
+pub fn num(title: Str) -> Column { return col(title) with { number: true } }
+
+// `by` begins the address of an order, such as "/orders?sort=". `sorted` is the one that the rows have now, and -name is
+// the same from the end. Two tables on one page need another `id` each.
+pub struct Head { id: Str, columns: List[Column], title: Str, by: Str, sorted: Str, empty: Str, foot: List[Html] }
+
+pub fn head(columns: List[Column]) -> Head
+    requires len(columns) <= 8
+{
+    return Head { id: "table", columns: columns, title: "", by: "", sorted: "", empty: "", foot: [] }
+}
+
+pub fn row(cells: List[Html]) -> Html {
+    // A list with a name of its own goes straight into the page. This is what a long table does most.
+    let row = [html("<td>{cell}</td>") for cell in cells]
+    return html("<tr>{row}</tr>")
+}
+
+// The same with an id, such as "order-{o.id}", so that a page that changes by itself knows the row again.
+pub fn row_at(id: Str, cells: List[Html]) -> Html {
+    let row = [html("<td>{cell}</td>") for cell in cells]
+    return html("<tr id=\"{id}\">{row}</tr>")
+}
+
+pub fn table(head: Head, rows: List[Html]) -> Html {
+    let heads = [head_cell(column, head) for column in head.columns]
+    let places = list.range(0, len(head.columns))
+    let right = text.join(["n{i}" for i in [i + 1 for i in places if head.columns[i].number]], " ")
+    let away = text.join(["o{i}" for i in [i + 1 for i in places if !head.columns[i].phone]], " ")
+    let title = if head.title == "" { html("") } else { html("<caption>{head.title}</caption>") }
+    let name = if head.title == "" { "Table" } else { head.title }
+    let width = len(head.columns)
+    let empty = if head.empty == "" { words().empty } else { head.empty }
+    let nothing = if len(rows) > 0 { html("") } else { html("<tr><td class=\"quiet\" colspan=\"{width}\">{empty}</td></tr>") }
+    let foot = if len(head.foot) > 0 { html("<tfoot>{head.foot}</tfoot>") } else { html("") }
+    return html("""
+        <div class="wide" id="{head.id}" tabindex="0" role="region" aria-label="{name}"><table class="{right} {away}">{title}<thead><tr>{heads}</tr></thead><tbody>{rows}{nothing}</tbody>{foot}</table></div>
+        """)
+}
+
+fn head_cell(column: Column, head: Head) -> Html {
+    // Nobody could say what a heading without a word is for.
+    if column.title == "" { return html("<td></td>") }
+    if column.sort == "" { return html("<th scope=\"col\">{column.title}</th>") }
+    if head.sorted == column.sort {
+        return html("<th scope=\"col\" aria-sort=\"ascending\"><a href=\"{head.by}-{column.sort}\">{column.title}</a></th>")
+    }
+    let sorted = if head.sorted == "-{column.sort}" { "descending" } else { "none" }
+    return html("<th scope=\"col\" aria-sort=\"{sorted}\"><a href=\"{head.by}{column.sort}\">{column.title}</a></th>")
+}
+
+// Links to the pages of a long table. `url` is the address up to the number, such as "/orders?page=", and pages count from 1.
+pub fn pages(url: Str, at: Int, count: Int) -> Html { return pages_in(words(), url, at, count) }
+
+pub fn pages_in(words: Words, url: Str, at: Int, count: Int) -> Html {
+    if count < 2 { return html("") }
+    let before = if at > 1 { turn(url, at - 1, words.previous) } else { html("") }
+    let after = if at < count { turn(url, at + 1, words.next) } else { html("") }
+    let near = [n for n in list.range(at - 2, at + 3) if n > 1 && n < count]
+    let some_before = if len(near) > 0 && near[0] > 2 { html("<span>…</span>") } else { html("") }
+    let some_after = if len(near) > 0 && near[len(near) - 1] < count - 1 { html("<span>…</span>") } else { html("") }
+    let first = page_link(url, 1, at)
+    let last = page_link(url, count, at)
+    let middle = [page_link(url, n, at) for n in near]
+    return html("""
+        <nav class="pages row" id="pages" aria-label="Pages">{before}{first}{some_before}{middle}{some_after}{last}{after}</nav>
+        """)
+}
+
+fn turn(url: Str, page: Int, text: Str) -> Html { return html("<a href=\"{url}{page}\">{text}</a>") }
+
+fn page_link(url: Str, page: Int, at: Int) -> Html {
+    let current = if page == at { some("page") } else { none }
+    return html("<a href=\"{url}{page}\" aria-current=\"{current}\">{page}</a>")
+}

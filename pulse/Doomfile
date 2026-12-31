@@ -1,8 +1,9 @@
 [package]
 name = "pulse"
-version = "1.0.0"
+version = "2.0.0"
 entry = "src/main.doom"
 
-# The complete list of servers that this program can ever talk to.
+# The complete list of servers that this program can ever talk to, and a database for how fast they were.
 [grants]
 net = ["https://github.com", "https://rust-lang.org", "https://www.anahatmudgal.com"]
+db = true

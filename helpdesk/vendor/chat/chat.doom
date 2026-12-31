@@ -1,0 +1,70 @@
+// Questions and answers in the form of "chat completions", which many services and local servers for models share.
+//
+// This module only writes the question and reads the answer. The program sends it, because only the program can name
+// its server and the key for it: a module gets no permission from whoever imports it.
+module chat
+
+// More would not arrive within the time that a request has.
+pub const MOST_TOKENS = 8000
+
+struct Message { role: Str, content: Str }
+struct Question { model: Str, max_completion_tokens: Int, messages: List[Message] }
+
+struct Named { name: Str, strict: Bool, schema: Json }
+struct Format { type: Str, json_schema: Named }
+struct FormQuestion {
+    model: Str,
+    max_completion_tokens: Int,
+    messages: List[Message],
+    response_format: Format
+}
+
+struct Answered { content: Option[Str] }
+struct Choice { message: Answered, finish_reason: Option[Str] }
+struct Reply { choices: List[Choice] }
+
+/// The question for a text. `task` is what the model shall do, and `text` what it shall do that with. `tokens` is
+/// the most that the answer may have, with what the model thinks.
+pub fn question(model: Str, tokens: Int, task: Str, text: Str) -> Json
+    requires tokens > 0 && tokens <= MOST_TOKENS
+{
+    return json(Question { model: model, max_completion_tokens: tokens, messages: messages(task, text) })
+}
+
+/// The question for JSON of a form that `json.schema[T]()` describes. Read the answer with `json.read[T]`.
+pub fn form(model: Str, tokens: Int, task: Str, text: Str, form: Json) -> Json
+    requires tokens > 0 && tokens <= MOST_TOKENS
+{
+    let named = Named { name: "answer", strict: true, schema: form }
+    return json(FormQuestion {
+        model: model,
+        max_completion_tokens: tokens,
+        messages: messages(task, text),
+        response_format: Format { type: "json_schema", json_schema: named }
+    })
+}
+
+fn messages(task: Str, text: Str) -> List[Message] {
+    return [
+        Message { role: "system", content: personal.refuse(task) },
+        Message { role: "user", content: personal.refuse(text) }
+    ]
+}
+
+/// What the model said, or none if there is no whole answer.
+pub fn answer(reply: Option[Response]) -> Option[Str] {
+    let answer = reply else { return none }
+    if answer.status != 200 { return none }
+    let found = json.read[Reply](answer.body) else { return none }
+    for choice in found.choices {
+        if choice.finish_reason != some("stop") { return none }
+        return choice.message.content
+    }
+    return none
+}
+
+/// Whether the service was too busy or had a fault of its own, so that asking once more can help.
+pub fn busy(reply: Option[Response]) -> Bool {
+    let answer = reply else { return false }
+    return answer.status == 429 || answer.status >= 500
+}

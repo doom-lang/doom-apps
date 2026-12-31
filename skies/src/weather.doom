@@ -1,0 +1,90 @@
+// What the two servers of Open-Meteo say. It is text from outside, like everything a visitor types: what is missing or does
+// not fit is none, and the page says so.
+module weather
+needs net("https://geocoding-api.open-meteo.com"), net("https://api.open-meteo.com")
+
+pub enum Sky { Clear, Cloudy, Fog, Rain, Snow, Storm }
+
+pub enum Units { Metric, Imperial }
+
+// Both servers send much more than this. `json.read` leaves out what nobody asked for. Numbers with a point are read as texts.
+pub struct Place { name: Str, admin1: Option[Str], country: Option[Str], latitude: Str, longitude: Str }
+
+struct Found { results: Option[List[Place]] }
+
+struct Current { temperature_2m: Option[Str], weather_code: Option[Int], wind_speed_10m: Option[Str] }
+struct Hourly { time: List[Str], temperature_2m: List[Option[Str]] }
+struct Daily {
+    time: List[Str], weather_code: List[Option[Int]], temperature_2m_max: List[Option[Str]],
+    temperature_2m_min: List[Option[Str]], precipitation_sum: List[Option[Str]]
+}
+struct Forecast { current: Current, hourly: Hourly, daily: Daily }
+
+pub struct Hour { at: Str, warmth: Int }
+pub struct Day { date: Str, sky: Sky, most: Int, least: Int, rain: Int }
+pub struct Weather { sky: Sky, warmth: Int, wind: Int, hours: List[Hour], days: List[Day] }
+
+// Up to five places with this name, the largest first.
+pub fn places(city: Str) -> List[Place] {
+    let answer = http.try_get("https://geocoding-api.open-meteo.com/v1/search?name={city}&count=5") else { return [] }
+    let found = json.read[Found](answer.body) else { return [] }
+    return found.results ?? []
+}
+
+pub fn at(p: Place, units: Units) -> Option[Weather] {
+    let warmth = match units { Metric => "celsius", Imperial => "fahrenheit" }
+    let speed = match units { Metric => "kmh", Imperial => "mph" }
+    let answer = http.try_get("https://api.open-meteo.com/v1/forecast?latitude={p.latitude}&longitude={p.longitude}&current=temperature_2m,weather_code,wind_speed_10m&hourly=temperature_2m&forecast_hours=24&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto&temperature_unit={warmth}&wind_speed_unit={speed}") else {
+        return none
+    }
+    let f = json.read[Forecast](answer.body) else { return none }
+    return some(read(f))
+}
+
+fn read(f: Forecast) -> Weather {
+    // Several lists that belong together. Whoever sends them could make one shorter.
+    let hours = [
+        Hour { at: text.slice(f.hourly.time[i], from_clock(f.hourly.time[i]), len(f.hourly.time[i])), warmth: whole(f.hourly.temperature_2m, i) }
+        for i in list.range(0, len(f.hourly.time))
+    ]
+    let d = f.daily
+    let days = [
+        Day { date: d.time[i], sky: sky(code(d.weather_code, i)), most: whole(d.temperature_2m_max, i), least: whole(d.temperature_2m_min, i), rain: whole(d.precipitation_sum, i) }
+        for i in list.range(0, len(d.time))
+    ]
+    let now = f.current
+    return Weather { sky: sky(now.weather_code ?? 3), warmth: whole([now.temperature_2m], 0), wind: whole([now.wind_speed_10m], 0), hours: hours, days: days }
+}
+
+// "2026-12-31T09:00" has the clock behind the T.
+fn from_clock(time: Str) -> Int
+    ensures result >= 0 && result <= len(time)
+{
+    let at = text.find(time, "T") else { return 0 }
+    return if at + 1 <= len(time) && at >= 0 { at + 1 } else { 0 }
+}
+
+// "12.6" as 13. A value that is missing or no number is 0.
+pub fn whole(values: List[Option[Str]], i: Int) -> Int
+    requires i >= 0
+{
+    if i >= len(values) { return 0 }
+    return text.decimal(values[i] ?? "", 0) ?? 0
+}
+
+fn code(values: List[Option[Int]], i: Int) -> Int
+    requires i >= 0
+{
+    return if i < len(values) { values[i] ?? 3 } else { 3 }
+}
+
+// The numbers of the World Meteorological Organization.
+pub fn sky(code: Int) -> Sky {
+    if code <= 1 { return Sky.Clear }
+    if code <= 3 { return Sky.Cloudy }
+    if code <= 48 { return Sky.Fog }
+    if code <= 67 { return Sky.Rain }
+    if code <= 77 { return Sky.Snow }
+    if code <= 82 { return Sky.Rain }
+    return if code <= 86 { Sky.Snow } else { Sky.Storm }
+}

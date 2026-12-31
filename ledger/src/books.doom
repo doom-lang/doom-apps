@@ -1,0 +1,128 @@
+// The books: customers, invoices and their lines. Every statement names the owner. One that uses a request without the
+// owner does not compile.
+module books
+import money
+needs db
+
+pub struct Customer { id: Id, name: Str, email: Str }
+
+// `number` is what stands on the paper: each owner counts their own invoices. The address of an invoice has its Id.
+pub struct Invoice {
+    id: Id, number: Str, title: Str, customer: Str, email: Str,
+    issued: Int, due: Int, percent: Int, paid: Option[Int], net: Int
+}
+    keeps percent >= 0 && percent <= 100
+    keeps net >= 0 && net <= money.MOST
+
+pub struct Item { id: Id, line: money.Line }
+
+// Who writes the invoices.
+pub struct Sender { name: Str, address: Str, bank: Str, currency: Str }
+
+struct Row { id: Id, what: Str, count: Int, cents: Int }
+
+const DAY = 86400000
+
+// People
+
+// Whether one more stranger may join now. A password takes the time of a hundred other changes, and everybody waits for it.
+pub fn may_join(now: Int) -> Bool {
+    let minute = now - 60000
+    db.exec("DELETE FROM joined WHERE time < {minute}")
+    if len(db.query("SELECT time FROM joined")) >= 10 { return false }
+    db.exec("INSERT INTO joined (time) VALUES ({now})")
+    return true
+}
+
+pub fn sender(owner: Str) -> Sender {
+    for found in db.query[Sender]("SELECT name, address, bank, currency FROM senders WHERE owner = {owner}") { return found }
+    return Sender { name: owner, address: "", bank: "", currency: "€" }
+}
+
+pub fn set_sender(owner: Str, s: Sender) {
+    db.exec("INSERT OR REPLACE INTO senders (owner, name, address, bank, currency) VALUES ({owner}, {s.name}, {s.address}, {s.bank}, {s.currency})")
+}
+
+pub fn remove_all(owner: Str) {
+    db.exec("DELETE FROM lines WHERE owner = {owner}")
+    db.exec("DELETE FROM invoices WHERE owner = {owner}")
+    db.exec("DELETE FROM customers WHERE owner = {owner}")
+    db.exec("DELETE FROM senders WHERE owner = {owner}")
+}
+
+// Customers
+
+pub fn customers(owner: Str) -> List[Customer] {
+    return db.query[Customer]("SELECT id, name, email FROM customers WHERE owner = {owner} ORDER BY name LIMIT 1000")
+}
+
+pub fn add_customer(owner: Str, name: Str, email: Str) {
+    let id = id.new()
+    db.exec("INSERT INTO customers (id, owner, name, email) VALUES ({id}, {owner}, {name}, {email})")
+}
+
+// Invoices
+
+// The newest first, and what is not paid before the rest.
+pub fn invoices(owner: Str) -> List[Invoice] {
+    return db.query[Invoice]("""
+        SELECT i.id, i.number, i.title, c.name AS customer, c.email, i.issued, i.due, i.percent, i.paid,
+            (SELECT coalesce(sum(l.count * l.cents), 0) FROM lines l WHERE l.invoice = i.id) AS net
+        FROM invoices i JOIN customers c ON c.id = i.customer
+        WHERE i.owner = {owner} ORDER BY i.paid IS NOT NULL, i.issued DESC, i.number DESC LIMIT 1000
+        """)
+}
+
+pub fn invoice(owner: Str, id: Id) -> Option[Invoice] {
+    for found in db.query[Invoice]("""
+        SELECT i.id, i.number, i.title, c.name AS customer, c.email, i.issued, i.due, i.percent, i.paid,
+            (SELECT coalesce(sum(l.count * l.cents), 0) FROM lines l WHERE l.invoice = i.id) AS net
+        FROM invoices i JOIN customers c ON c.id = i.customer
+        WHERE i.id = {id} AND i.owner = {owner}
+        """) { return some(found) }
+    return none
+}
+
+// The new invoice, or none if the customer is not one of this owner. Somebody could send the Id of a customer of others.
+pub fn add_invoice(owner: Str, customer: Id, title: Str, percent: Int, days: Int, now: Int) -> Option[Id]
+    requires days >= 0 && days <= 365
+{
+    if len(db.query("SELECT name FROM customers WHERE id = {customer} AND owner = {owner}")) == 0 { return none }
+    let id = id.new()
+    let due = now + days * DAY
+    let year = str(time.parts(now).year)
+    let count = len(db.query("SELECT title FROM invoices WHERE owner = {owner}")) + 1
+    let number = text.pad(str(count), 4, "0")
+    db.exec("""
+        INSERT INTO invoices (id, owner, number, customer, title, issued, due, percent)
+        VALUES ({id}, {owner}, {year} || '-' || {number}, {customer}, {title}, {now}, {due}, {percent})
+        """)
+    return some(id)
+}
+
+// Only what is not paid yet can change.
+pub fn is_open(owner: Str, id: Id) -> Bool {
+    return len(db.query("SELECT title FROM invoices WHERE id = {id} AND owner = {owner} AND paid IS NULL")) == 1
+}
+
+pub fn pay(owner: Str, id: Id, now: Int) {
+    db.exec("UPDATE invoices SET paid = {now} WHERE id = {id} AND owner = {owner} AND paid IS NULL")
+}
+
+// Lines
+
+pub fn items(owner: Str, invoice: Id) -> List[Item]
+    ensures len(result) <= money.LINES
+{
+    let rows = db.query[Row]("SELECT id, what, count, cents FROM lines WHERE invoice = {invoice} AND owner = {owner} ORDER BY rowid LIMIT 100")
+    return [Item { id: row.id, line: money.Line { what: row.what, count: row.count, cents: row.cents } } for row in rows]
+}
+
+pub fn add_line(owner: Str, invoice: Id, line: money.Line) {
+    let id = id.new()
+    db.exec("INSERT INTO lines (id, owner, invoice, what, count, cents) VALUES ({id}, {owner}, {invoice}, {line.what}, {line.count}, {line.cents})")
+}
+
+pub fn remove_line(owner: Str, invoice: Id, id: Id) {
+    db.exec("DELETE FROM lines WHERE id = {id} AND invoice = {invoice} AND owner = {owner}")
+}

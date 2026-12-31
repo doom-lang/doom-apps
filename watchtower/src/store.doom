@@ -1,0 +1,102 @@
+// What the tower remembers: how far it has read, how many requests there were in each hour, and who tried what.
+module store
+import lines
+import signs
+needs db
+
+pub struct Suspect { address: Str, points: Int, requests: Int, refused: Int, last: Int, harmless: Str }
+pub struct Tried { name: Str, count: Int }
+pub struct Example { page: Str, name: Str, at: Int }
+pub struct Hour { hour: Int, requests: Int, attacks: Int }
+pub struct Total { lines: Int, unread: Int, attacks: Int, last: Int }
+
+struct Place { line: Int, first: Str }
+struct Refused { refused: Int }
+
+const HOUR = 3600000
+// Ten refused log-ins from one address are no typing error.
+pub const GUESSES = 10
+
+// The first line that was not read yet. A log that begins with another line than before is a new one.
+pub fn place(file: Str, first: Str) -> Int {
+    let mark = hash(first)
+    for p in db.query[Place]("SELECT line, first FROM places WHERE file = {file}") { if p.first == mark { return p.line } }
+    return 0
+}
+
+pub fn read_until(file: Str, first: Str, line: Int, more: Int, unread: Int) {
+    let mark = hash(first)
+    db.exec("INSERT OR REPLACE INTO places (file, line, first) VALUES ({file}, {line}, {mark})")
+    db.exec("UPDATE total SET lines = lines + {more}, unread = unread + {unread}")
+}
+
+pub fn add(hit: lines.Hit) {
+    let found = signs.found(hit.page)
+    let points = list.sum([sign.points for sign in found])
+    let refused = if hit.status == 401 || hit.status == 403 { 1 } else { 0 }
+    db.exec("""
+        INSERT INTO visitors (address, points, requests, refused, last, harmless) VALUES ({hit.address}, {points}, 1, {refused}, {hit.at}, '')
+        ON CONFLICT (address) DO UPDATE SET points = points + excluded.points, requests = requests + 1, refused = refused + excluded.refused,
+            last = max(last, excluded.last)
+        """)
+    for sign in found { tried(hit, sign.name) }
+    if refused == 1 && db.query[Refused]("SELECT refused FROM visitors WHERE address = {hit.address}")[0].refused == GUESSES {
+        db.exec("UPDATE visitors SET points = points + 10 WHERE address = {hit.address}")
+        tried(hit, "guessing passwords")
+    }
+    let hour = hit.at / HOUR * HOUR
+    let attack = if len(found) > 0 { 1 } else { 0 }
+    db.exec("""
+        INSERT INTO hours (hour, requests, attacks) VALUES ({hour}, 1, {attack})
+        ON CONFLICT (hour) DO UPDATE SET requests = requests + 1, attacks = attacks + excluded.attacks
+        """)
+}
+
+fn tried(hit: lines.Hit, name: Str) {
+    db.exec("INSERT INTO tried (address, name, count) VALUES ({hit.address}, {name}, 1) ON CONFLICT (address, name) DO UPDATE SET count = count + 1")
+    db.exec("""
+        INSERT INTO examples (address, page, name, at)
+        SELECT {hit.address}, {hit.page}, {name}, {hit.at} WHERE (SELECT count(*) FROM examples WHERE address = {hit.address}) < 20
+        """)
+}
+
+pub fn suspects() -> List[Suspect] {
+    return db.query[Suspect]("""
+        SELECT address, points, requests, refused, last, harmless FROM visitors
+        WHERE points > 0 ORDER BY harmless != '', points DESC, address LIMIT 200
+        """)
+}
+
+pub fn suspect(address: Str) -> Option[Suspect] {
+    for s in db.query[Suspect]("SELECT address, points, requests, refused, last, harmless FROM visitors WHERE address = {address} AND points > 0") {
+        return some(s)
+    }
+    return none
+}
+
+pub fn harmless(address: Str, why: Str) { db.exec("UPDATE visitors SET harmless = {why} WHERE address = {address} AND points > 0") }
+
+pub fn tries(address: Str) -> List[Tried] {
+    return db.query[Tried]("SELECT name, count FROM tried WHERE address = {address} ORDER BY count DESC, name")
+}
+
+pub fn kinds() -> List[Tried] { return db.query[Tried]("SELECT name, sum(count) AS count FROM tried GROUP BY name ORDER BY 2 DESC, 1") }
+
+pub fn examples(address: Str) -> List[Example] {
+    return db.query[Example]("SELECT page, name, at FROM examples WHERE address = {address} ORDER BY at DESC")
+}
+
+pub fn total() -> Total {
+    return db.query[Total]("""
+        SELECT lines, unread, (SELECT coalesce(sum(attacks), 0) FROM hours) AS attacks, (SELECT coalesce(max(last), 0) FROM visitors) AS last FROM total
+        """)[0]
+}
+
+// The hours that end with the last one of the log, also those in which nothing happened.
+pub fn day(last: Int) -> List[Hour] {
+    let end = last / HOUR * HOUR
+    let begin = end - 23 * HOUR
+    let known = map()
+    for h in db.query[Hour]("SELECT hour, requests, attacks FROM hours WHERE hour >= {begin} AND hour <= {end}") { known = put(known, str(h.hour), h) }
+    return [known[str(begin + n * HOUR)] ?? Hour { hour: begin + n * HOUR, requests: 0, attacks: 0 } for n in list.range(0, 24)]
+}

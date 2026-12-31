@@ -1,0 +1,314 @@
+// Forms: the same description draws the form and checks what comes back.
+module ui_form
+import ui_part
+import ui_text
+
+pub enum Kind {
+    Text, Long, Email, Phone, Web, Password, Search, Number, Money, Date, Time, Choice, Radios, Check, File, Hidden
+}
+
+pub struct Choice { value: Str, text: Str }
+
+pub fn option(value: Str, text: Str) -> Choice { return Choice { value: value, text: text } }
+
+// `least` and `most` are the limits of a number, of an amount in cents, or of the length of a text. `fill` is what the browser
+// may fill in by itself, such as "email" or "name". `accept` is for files: "image/*".
+pub struct Field {
+    name: Str, label: Str, kind: Kind, value: Str, hint: Str, example: Str, fill: Str, accept: Str,
+    required: Bool, half: Bool, least: Int, most: Int, options: List[Choice]
+}
+
+pub fn field(name: Str, label: Str) -> Field {
+    return Field {
+        name: name,
+        label: label,
+        kind: Kind.Text,
+        value: "",
+        hint: "",
+        example: "",
+        fill: "",
+        accept: "",
+        required: true,
+        half: false,
+        least: 0,
+        most: 200,
+        options: []
+    }
+}
+
+pub fn area(name: Str, label: Str) -> Field { return field(name, label) with { kind: Kind.Long, most: 5000 } }
+
+pub fn number(name: Str, label: Str, least: Int, most: Int) -> Field {
+    return field(name, label) with { kind: Kind.Number, least: least, most: most }
+}
+
+pub fn choice(name: Str, label: Str, options: List[Choice]) -> Field {
+    return field(name, label) with { kind: Kind.Choice, options: options }
+}
+
+pub fn check(name: Str, label: Str) -> Field {
+    return field(name, label) with { kind: Kind.Check, required: false }
+}
+
+pub fn file_field(name: Str, label: Str, accept: Str) -> Field {
+    return field(name, label) with { kind: Kind.File, accept: accept }
+}
+
+pub fn hidden(name: Str, value: Str) -> Field {
+    return field(name, "") with { kind: Kind.Hidden, value: value, required: false }
+}
+
+// `typing` is for a search on a live page: it asks while somebody types. `filled` sets `sent`, `values` (what was sent), `errors` (what is wrong with it) and `ok` (whether all is well).
+pub struct Form {
+    id: Str, url: Str, send: Str, back: Str, fields: List[Field], search: Bool, typing: Bool,
+    sent: Bool, values: Map[Str], errors: Map[Str], ok: Bool, words: ui_part.Words
+}
+
+pub fn form(url: Str, send: Str, fields: List[Field]) -> Form {
+    return Form {
+        id: "form",
+        url: url,
+        send: send,
+        back: "",
+        fields: fields,
+        search: false,
+        typing: false,
+        sent: false,
+        values: map(),
+        errors: map(),
+        ok: false,
+        words: ui_part.words()
+    }
+}
+
+// Fields in one row that ask with GET, for a search or a filter over a table. Nothing has to be filled in.
+pub fn search(url: Str, send: Str, fields: List[Field]) -> Form {
+    return form(url, send, [field with { required: false } for field in fields]) with { id: "search", search: true }
+}
+
+// The form with what somebody sent, checked against its fields. Fields that it does not have are left out.
+pub fn filled(form: Form, given: Map[Str]) -> Form {
+    let values = map()
+    let errors = map()
+    for field in form.fields {
+        // An address without this field asks for what the search begins with.
+        let value = given[field.name] ?? if form.search { field.value } else { "" }
+        // A password is a secret: it is not trimmed, measured or shown.
+        if field.kind == Kind.Password {
+            if field.required && value == "" { errors = put(errors, field.name, form.words.missing) }
+        } else {
+            value = text.trim(value)
+            let error = wrong_with(field, value, form.words)
+            if error != "" { errors = put(errors, field.name, error) }
+        }
+        values = put(values, field.name, value)
+    }
+    return form with { sent: true, values: values, errors: errors, ok: len(errors) == 0 }
+}
+
+fn wrong_with(field: Field, value: Str, words: ui_part.Words) -> Str {
+    // What is in a file does not come with the other fields.
+    if field.kind == Kind.File { return "" }
+    if value == "" {
+        if !field.required { return "" }
+        return if len(field.options) > 0 { words.choose_one } else { words.missing }
+    }
+    let known = [option.value for option in field.options]
+    let length = len(value)
+    return match field.kind {
+        Number => if inside(field, whole(value, 0)) { "" } else { limits(field, words.number) },
+        Money => if inside(field, whole(value, 2)) { "" } else { amounts(field, words.number) },
+        Date => match ui_text.read_day(value) { some(_ms) => "", none => words.date },
+        Email => if address(value) && length <= field.most { "" } else { words.email },
+        Choice => if list.contains(known, value) { "" } else { words.choose_one },
+        Radios => if list.contains(known, value) { "" } else { words.choose_one },
+        Text => measured(field, length, words),
+        Long => measured(field, length, words),
+        Phone => measured(field, length, words),
+        Web => measured(field, length, words),
+        Search => measured(field, length, words),
+        Time => measured(field, length, words),
+        Password => "",
+        Check => "",
+        File => "",
+        Hidden => measured(field, length, words)
+    }
+}
+
+fn measured(field: Field, length: Int, words: ui_part.Words) -> Str {
+    if length > field.most { return limits(field, words.long) }
+    return if length < field.least { limits(field, words.short) } else { "" }
+}
+
+fn limits(field: Field, message: Str) -> Str {
+    return text.replace(text.replace(message, "#1", str(field.least)), "#2", str(field.most))
+}
+
+fn amounts(field: Field, message: Str) -> Str {
+    return text.replace(text.replace(message, "#1", ui_text.money(field.least, "")), "#2", ui_text.money(field.most, ""))
+}
+
+fn inside(field: Field, n: Option[Int]) -> Bool {
+    return match n { some(given) => given >= field.least && given <= field.most, none => false }
+}
+
+// A number as people type it, in its smallest units, without the forms that only programs use and without rounding.
+fn whole(value: Str, places: Int) -> Option[Int] {
+    let parts = text.split(value, ".")
+    if text.contains(text.lower(value), "e") || len(parts) > 2 { return none }
+    if len(parts) == 2 && len(parts[1]) > places { return none }
+    return text.decimal(value, places)
+}
+
+fn address(value: Str) -> Bool {
+    let parts = text.split(value, "@")
+    return len(parts) == 2 && parts[0] != "" && text.contains(parts[1], ".") && !text.contains(value, " ")
+}
+
+// What was sent for a field, or "".
+pub fn value(form: Form, name: Str) -> Str { return form.values[name] ?? "" }
+
+// The same as a number: a whole number, an amount in cents, or a day as the milliseconds at its beginning. 0 if it is none.
+pub fn number_of(form: Form, name: Str) -> Int {
+    let given = value(form, name)
+    for field in form.fields {
+        if field.name == name {
+            if field.kind == Kind.Date { return ui_text.read_day(given) ?? 0 }
+            return whole(given, if field.kind == Kind.Money { 2 } else { 0 }) ?? 0
+        }
+    }
+    return 0
+}
+
+// Adds what only the program can know, such as a name that is taken. A name of "" stands for the whole form.
+pub fn wrong(form: Form, name: Str, message: Str) -> Form {
+    return form with { errors: put(form.errors, name, message), ok: false }
+}
+
+pub fn show(form: Form) -> Html {
+    let fields = [shown(field, form) for field in form.fields]
+    let errors = if len(form.errors) > 0 { summary(form) } else { html("") }
+    let back = if form.back == "" { html("") } else {
+        ui_part.go(ui_part.Look.Calm, form.back, if form.search { form.words.clear } else { form.words.cancel })
+    }
+    if form.search {
+        return html("""
+            <form id="{form.id}" class="filter" data-typing="{form.typing}" method="get" action="{form.url}" role="search" aria-label="{form.send}">{errors}{fields}<button class="second">{form.send}</button>{back}</form>
+            """)
+    }
+    let files = [1 for field in form.fields if field.kind == Kind.File]
+    let coding = if len(files) > 0 { "multipart/form-data" } else { "application/x-www-form-urlencoded" }
+    return html("""
+        <form id="{form.id}" class="form" method="post" action="{form.url}" enctype="{coding}">{errors}{fields}<div class="row"><button>{form.send}</button>{back}</div></form>
+        """)
+}
+
+// All errors at the top, each one a link to its field. The browser goes here first.
+fn summary(form: Form) -> Html {
+    let whole = form.errors[""] ?? ""
+    let links = [wrong_link(form, field) for field in form.fields if (form.errors[field.name] ?? "") != ""]
+    let sign = ui_part.sign(ui_part.Tone.Bad)
+    return html("""
+        <div class="notice bad" role="alert" id="{form.id}-errors" tabindex="-1" autofocus>{sign}<div><strong>{form.words.check}</strong> {whole}{links}</div></div>
+        """)
+}
+
+fn wrong_link(form: Form, field: Field) -> Html {
+    return html("<div><a href=\"#{form.id}-{field.name}\">{field.label}</a></div>")
+}
+
+fn shown(field: Field, form: Form) -> Html {
+    let id = "{form.id}-{field.name}"
+    let error = form.errors[field.name] ?? ""
+    let value = if field.kind == Kind.Password { "" } else { if form.sent { value(form, field.name) } else { field.value } }
+    if field.kind == Kind.Hidden { return html("<input type=\"hidden\" id=\"{id}\" name=\"{field.name}\" value=\"{value}\">") }
+    let must = if field.required && !form.search { html(" <i class=\"must\" aria-hidden=\"true\">*</i>") } else { html("") }
+    let half = if field.half { "half" } else { "" }
+    let about = html("<span class=\"hint\" id=\"{id}-hint\">{field.hint}</span>")
+    let wrong = html("<span class=\"error\" id=\"{id}-error\">{error}</span>")
+    if field.kind == Kind.Check {
+        let box = box("checkbox", id, id, field, "yes", value != "")
+        return html("<div class=\"field {half}\"><label class=\"tick\">{box}<span>{field.label}{must}</span></label>{about}{wrong}</div>")
+    }
+    if field.kind == Kind.Radios {
+        let boxes = [radio(id, i, field, value) for i in list.range(0, len(field.options))]
+        return html("""
+            <fieldset class="field {half}" id="{id}" tabindex="-1" aria-describedby="{id}-hint {id}-error"><legend>{field.label}{must}</legend>{boxes}{about}{wrong}</fieldset>
+            """)
+    }
+    let control = match field.kind {
+        Long => long(id, field, value, error != ""),
+        Choice => select(id, field, value, error != "", form.words),
+        Text => input_field("text", none, id, field, value, error != ""),
+        Email => input_field("email", none, id, field, value, error != ""),
+        Phone => input_field("tel", none, id, field, value, error != ""),
+        Web => input_field("url", none, id, field, value, error != ""),
+        Password => input_field("password", none, id, field, value, error != ""),
+        Search => input_field("search", none, id, field, value, error != ""),
+        Number => input_field("text", some("numeric"), id, field, value, error != ""),
+        Money => input_field("text", some("decimal"), id, field, value, error != ""),
+        Date => input_field("date", none, id, field, value, error != ""),
+        Time => input_field("time", none, id, field, value, error != ""),
+        File => input_field("file", none, id, field, value, error != ""),
+        Radios => html(""),
+        Check => html(""),
+        Hidden => html("")
+    }
+    return html("<div class=\"field {half}\"><label for=\"{id}\">{field.label}{must}</label>{control}{about}{wrong}</div>")
+}
+
+// The limits of a number are not those of its length.
+fn is_number(field: Field) -> Bool { return field.kind == Kind.Number || field.kind == Kind.Money }
+
+fn input_field(type: Str, keys: Option[Str], id: Str, field: Field, value: Str, bad: Bool) -> Html {
+    let longest = if is_number(field) { 20 } else { field.most }
+    let shortest = if is_number(field) || field.least < 1 { none } else { some(field.least) }
+    let example = given(field.example)
+    let fill = given(field.fill)
+    let accept = given(field.accept)
+    let wrong = if bad { some("true") } else { none }
+    return html("""
+        <input id="{id}" name="{field.name}" type="{type}" inputmode="{keys}" value="{value}" placeholder="{example}" autocomplete="{fill}" accept="{accept}" minlength="{shortest}" maxlength="{longest}" aria-invalid="{wrong}" aria-describedby="{id}-hint {id}-error" required="{field.required}">
+        """)
+}
+
+// Nothing leaves its attribute out.
+fn given(text: Str) -> Option[Str] { return if text == "" { none } else { some(text) } }
+
+// A browser leaves out the first line end in a text area, so there is one before the value.
+fn long(id: Str, field: Field, value: Str, bad: Bool) -> Html {
+    let example = given(field.example)
+    let fill = given(field.fill)
+    let shortest = if field.least < 1 { none } else { some(field.least) }
+    let wrong = if bad { some("true") } else { none }
+    return html("""
+        <textarea id="{id}" name="{field.name}" placeholder="{example}" autocomplete="{fill}" minlength="{shortest}" maxlength="{field.most}" aria-invalid="{wrong}" aria-describedby="{id}-hint {id}-error" required="{field.required}">
+        {value}</textarea>
+        """)
+}
+
+fn select_option(option: Choice, on: Bool) -> Html {
+    return html("<option value=\"{option.value}\" selected=\"{on}\">{option.text}</option>")
+}
+
+fn select(id: Str, field: Field, value: Str, bad: Bool, words: ui_part.Words) -> Html {
+    let options = [select_option(option, option.value == value) for option in field.options]
+    // There is an empty one to begin with, unless the field came with a choice or needs the one that was made.
+    let first = if value == "" || (!field.required && field.value == "") { html("<option value=\"\">{words.choose}</option>") } else { html("") }
+    let wrong = if bad { some("true") } else { none }
+    return html("""
+        <select id="{id}" name="{field.name}" aria-invalid="{wrong}" aria-describedby="{id}-hint {id}-error" required="{field.required}">{first}{options}</select>
+        """)
+}
+
+fn radio(id: Str, i: Int, field: Field, value: Str) -> Html {
+    let option = field.options[i]
+    let box = box("radio", id, "{id}-{i}", field, option.value, option.value == value)
+    return html("<label class=\"tick\">{box}<span>{option.text}</span></label>")
+}
+
+fn box(type: Str, id: Str, own: Str, field: Field, value: Str, on: Bool) -> Html {
+    return html("""
+        <input id="{own}" type="{type}" name="{field.name}" value="{value}" aria-describedby="{id}-hint {id}-error" required="{field.required}" checked="{on}">
+        """)
+}

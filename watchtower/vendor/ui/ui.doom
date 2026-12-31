@@ -1,0 +1,227 @@
+// Whole pages, parts, tables, forms and charts for programs that answer browsers. No scripts and no permissions.
+//
+// Two habits hold everywhere. What a part cannot do without are its parameters, in this order: how it looks, its id or
+// address, its text, its content. What may be left out is in a struct with sensible values, and `with` changes some of them:
+//
+//     ui.view(ui.site("Tea shop") with { theme: ui.Theme.Dark }, "Orders", [ui.p("Nothing to do.")])
+//
+// Content is always a List[Html]. Every text goes through a hole of html(), so it is escaped for its place.
+module ui
+import ui_chart
+pub import ui_form
+pub import ui_part
+import ui_style
+
+// How a page looks
+
+pub enum Theme { Auto, Light, Dark, Doom }
+
+// `Own` is the colour that belongs to the theme.
+pub enum Accent { Own, Blue, Teal, Violet, Rust, Rose, Ink }
+
+pub enum Layout { Top, Side }
+
+// Pages
+
+// What all pages of a program share, and what one of them may add. `once` is the name in the address, as in "/?done=saved", for
+// which a page has its toast. A live page takes it out again. `description` is what search engines and previews of a link show. `account` is where the name of the person leads.
+pub struct Site {
+    name: Str, home: Str, lang: Str, description: Str, head: List[Html],
+    theme: Theme, accent: Accent, layout: Layout, tight: Bool, soft: Bool,
+    nav: List[ui_part.Link], here: Str, user: Str, account: Str, foot: List[Html],
+    path: List[ui_part.Link], lead: Str, actions: List[Html], toast: Str, once: Str,
+    words: ui_part.Words
+}
+
+pub fn site(name: Str) -> Site {
+    return Site {
+        name: name,
+        home: "/",
+        lang: "en",
+        description: "",
+        head: [],
+        theme: Theme.Auto,
+        accent: Accent.Own,
+        layout: Layout.Top,
+        tight: false,
+        soft: false,
+        nav: [],
+        here: "",
+        user: "",
+        account: "",
+        foot: [],
+        path: [],
+        lead: "",
+        actions: [],
+        toast: "",
+        once: "done",
+        words: ui_part.words()
+    }
+}
+
+pub fn view(site: Site, title: Str, body: List[Html]) -> Html {
+    let begin = begin(site, title, match site.layout { Top => "top", Side => "side" })
+    let bar = bar(site)
+    let path = if len(site.path) > 0 { path(site.path) } else { html("") }
+    let actions = if len(site.actions) > 0 { ui_part.actions(site.actions) } else { html("") }
+    let lead = if site.lead == "" { html("") } else { html("<p class=\"lead\">{site.lead}</p>") }
+    // The place for messages is always there: who listens to a page hears only what changes in it.
+    let toast = if site.toast == "" { html("") } else { html("<span class=\"toast\">{site.toast}</span>") }
+    let foot = if len(site.foot) > 0 { html("<footer id=\"foot\" class=\"row\">{site.foot}</footer>") } else { html("") }
+    return html("""
+        {begin}{bar}<main id="main" class="stack" tabindex="-1">{path}<div class="title row"><h1>{title}</h1>{actions}</div>{lead}{body}</main>{foot}<output id="toast" data-once="{site.once}">{toast}</output><p id="live-failed" hidden>{site.words.failed}</p></body></html>
+        """)
+}
+
+// A page for one thing only, such as signing in: `form` is what the log-in of the program gets.
+pub fn door(site: Site, title: Str, form: Html) -> Html {
+    let begin = begin(site, title, "door")
+    let foot = if len(site.foot) > 0 { html("<footer id=\"foot\" class=\"row\">{site.foot}</footer>") } else { html("") }
+    return html("""
+        {begin}<main id="main" class="stack"><a class="name" href="{site.home}">{site.name}</a><h1>{title}</h1><div class="card stack">{form}</div></main>{foot}<p id="live-failed" hidden>{site.words.failed}</p></body></html>
+        """)
+}
+
+// A page that says what went wrong and how to go on.
+pub fn problem(site: Site, title: Str, text: Str) -> Html {
+    return view(site, title, [ui_part.p(text), ui_part.actions([ui_part.go(ui_part.Look.Second, site.home, site.name)])])
+}
+
+fn begin(site: Site, title: Str, layout: Str) -> Html {
+    let style = ui_style.all(ui_style.Used {
+        theme: text.lower(Theme.name(site.theme)),
+        accent: text.lower(Accent.name(site.accent)),
+        tight: site.tight,
+        soft: site.soft,
+        side: layout == "side",
+        door: layout == "door",
+        toast: site.toast != ""
+    })
+    let about = if site.description == "" { html("") } else { html("<meta name=\"description\" content=\"{site.description}\">") }
+    let whole = if title == site.name { title } else { "{title} | {site.name}" }
+    return html("""
+        <!DOCTYPE html><html lang="{site.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{whole}</title>{about}{style}{site.head}</head><body class="{layout}">
+        """)
+}
+
+fn bar(site: Site) -> Html {
+    let name = html("<a class=\"skip\" href=\"#main\">{site.words.skip}</a><header id=\"bar\"><a class=\"name\" href=\"{site.home}\">{site.name}</a>")
+    if len(site.nav) == 0 && site.user == "" { return html("{name}</header>") }
+    let links = [ui_part.entry(link, site.here) for link in site.nav]
+    let who = if site.user == "" { html("") } else { who(site) }
+    // On a telephone the button opens the navigation. On a computer it is always there.
+    return html("""
+        {name}<button type="button" class="burger second" popovertarget="nav">{site.words.menu}</button><nav id="nav" popover aria-label="{site.words.menu}">{links}{who}</nav></header>
+        """)
+}
+
+fn who(site: Site) -> Html {
+    let person = ui_part.person(site.user)
+    let person = if site.account == "" { person } else { html("<a href=\"{site.account}\">{person}</a>") }
+    return html("""
+        <div class="who">{person}<form method="post" action="/logout"><button class="calm">{site.words.sign_out}</button></form></div>
+        """)
+}
+
+// Where this page belongs: the pages above it, from the top.
+pub fn path(links: List[ui_part.Link]) -> Html {
+    let all = [html("<span><a href=\"{link.url}\">{link.text}</a></span>") for link in links]
+    return html("<nav class=\"crumbs row\" aria-label=\"Breadcrumb\">{all}</nav>")
+}
+
+// Charts
+
+// What the numbers of a chart are: plain ones, cents of a currency with this sign, or so many of this unit.
+pub enum Measure { Plain, Money(Str), Of(Str) }
+
+pub struct Point { label: Str, values: List[Int] }
+
+pub fn point(label: Str, value: Int) -> Point { return Point { label: label, values: [value] } }
+
+// One number for each of the names of the chart.
+pub fn points(label: Str, values: List[Int]) -> Point { return Point { label: label, values: values } }
+
+pub enum Drawing { Bars, Stacked, Columns, Lines, Area, Donut, Heat }
+
+// A chart for `charts`. It is not Html yet, so that no chart stands on a page without its style.
+pub struct Chart { drawing: Drawing, title: Str, measure: Measure, names: List[Str], points: List[Point] }
+
+// Charts side by side, at most `columns` in a row. A page needs this once.
+pub fn charts(columns: Int, charts: List[Chart]) -> Html
+    requires columns >= 1 && columns <= 6
+{
+    return charts_in(ui_part.words(), columns, charts)
+}
+
+pub fn charts_in(words: ui_part.Words, columns: Int, charts: List[Chart]) -> Html
+    requires columns >= 1 && columns <= 6
+{
+    let style = ui_style.charts()
+    let figures = [figure(words, chart) for chart in charts]
+    return html("{style}<div class=\"grid g{columns}\">{figures}</div>")
+}
+
+fn figure(words: ui_part.Words, c: Chart) -> Html {
+    let rows = [ui_chart.Row { label: point.label, values: point.values } for point in c.points]
+    let format = format(c.measure)
+    let said = ui_chart.Words { table: words.table, other: words.other }
+    return match c.drawing {
+        Bars => ui_chart.bars(c.title, format, rows),
+        Stacked => ui_chart.stacked(c.title, format, c.names, rows, said),
+        Columns => ui_chart.columns(c.title, format, rows, said),
+        Lines => ui_chart.lines(c.title, format, c.names, rows, false, said),
+        Area => ui_chart.lines(c.title, format, c.names, rows, true, said),
+        Donut => ui_chart.donut(c.title, format, rows, said),
+        Heat => ui_chart.heat(c.title, format, c.names, rows)
+    }
+}
+
+fn format(measure: Measure) -> ui_chart.Format {
+    return match measure {
+        Plain => ui_chart.Format { sign: "", unit: "", cents: false },
+        Money(sign) => ui_chart.Format { sign: sign, unit: "", cents: true },
+        Of(unit) => ui_chart.Format { sign: "", unit: unit, cents: false }
+    }
+}
+
+fn chart(drawing: Drawing, title: Str, measure: Measure, names: List[Str], points: List[Point]) -> Chart {
+    return Chart { drawing: drawing, title: title, measure: measure, names: names, points: points }
+}
+
+// Lying bars, for amounts of different things. Numbers below 0 have no bar.
+pub fn bars(title: Str, measure: Measure, points: List[Point]) -> Chart {
+    return chart(Drawing.Bars, title, measure, [], points)
+}
+
+// Lying bars made of parts, one part for each name.
+pub fn stacked(title: Str, measure: Measure, names: List[Str], points: List[Point]) -> Chart {
+    return chart(Drawing.Stacked, title, measure, names, points)
+}
+
+// Standing bars, for amounts one after the other in time.
+pub fn columns(title: Str, measure: Measure, points: List[Point]) -> Chart {
+    return chart(Drawing.Columns, title, measure, [], points)
+}
+
+// One line for each name, for how things change in time.
+pub fn lines(title: Str, measure: Measure, names: List[Str], points: List[Point]) -> Chart {
+    return chart(Drawing.Lines, title, measure, names, points)
+}
+
+// A single line with what is below it filled.
+pub fn filled_line(title: Str, measure: Measure, points: List[Point]) -> Chart {
+    return chart(Drawing.Area, title, measure, [title], points)
+}
+
+// The parts of a whole. From the sixth on they become one.
+pub fn donut(title: Str, measure: Measure, points: List[Point]) -> Chart {
+    return chart(Drawing.Donut, title, measure, [], points)
+}
+
+// A table that shows its largest numbers darkest.
+pub fn heat(title: Str, measure: Measure, names: List[Str], points: List[Point]) -> Chart {
+    return chart(Drawing.Heat, title, measure, names, points)
+}
+
+// A tiny chart for a cell or a line of text. The label says in words what it shows.
+pub fn spark(label: Str, values: List[Int]) -> Html { return ui_chart.spark(label, values) }

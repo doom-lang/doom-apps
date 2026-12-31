@@ -1,0 +1,360 @@
+// The look, as one text for each concern. A page carries it itself, because pages of Doom load no other files.
+//
+// Colours are named once, with their light and their dark value. All pairs of text and ground have a contrast of at least
+// 4.5, and borders of fields one of at least 3. Change them in tokens() only.
+module ui_style
+
+// What a page uses, by the names of the looks. The rest is left out of it.
+pub struct Used { theme: Str, accent: Str, tight: Bool, soft: Bool, side: Bool, door: Bool, toast: Bool }
+
+pub fn all(used: Used) -> Html {
+    let sides = if used.side { side() } else { html("") }
+    let doors = if used.door { door() } else { html("") }
+    let toasts = if used.toast { toast() } else { html("") }
+    let all = [colours(), theme(used.theme), accent(used.accent), room(used), base(), frame(), sides, parts(), tables(), forms(), doors, layers(), toasts, media()]
+    return html("{all}")
+}
+
+fn colours() -> Html {
+    return html("""
+        <style>
+        :root{{color-scheme:light dark;--ground:light-dark(#f3f5f3,#0f1311);--panel:light-dark(#fff,#171d1a);--wash:light-dark(#e9eeea,#222a26);--ink:light-dark(#17201b,#e7ede9);--quiet:light-dark(#55615a,#a0ada6);--line:light-dark(#d6ddd8,#2c3631);--edge:light-dark(#7a867f,#6f7d75);--on:light-dark(#fff,#0f1311);--a:light-dark(#1f6a3c,#a6d96a);--good:light-dark(#17683a,#7fd49b);--warn:light-dark(#7d5200,#e9bd5b);--bad:light-dark(#b02a1c,#ff9f8f);--gap:1.5rem;--pad:1.1rem;--cell:.6rem;--r:0px;--rule:1px solid var(--line)}}
+        </style>
+        """)
+}
+
+// Paper is always light.
+fn theme(name: Str) -> Html {
+    if name == "light" { return html("<style>:root{{color-scheme:light}}</style>") }
+    if name == "dark" { return html("<style>@media screen{{:root{{color-scheme:dark}}}}</style>") }
+    if name == "doom" {
+        return html("""
+            <style>
+            @media screen{{:root{{color-scheme:dark;--ground:#04140b;--panel:#0a2613;--wash:#123a1d;--ink:#f4ffe0;--quiet:#a8cb97;--line:#1d4f27;--edge:#378f3d;--on:#04140b;--a:#b4ff00}}}}
+            </style>
+            """)
+    }
+    return html("")
+}
+
+fn accent(name: Str) -> Html {
+    if name == "blue" { return html("<style>:root{{--a:light-dark(#1d5fb4,#8ab8f5)}}</style>") }
+    if name == "teal" { return html("<style>:root{{--a:light-dark(#0b6b70,#63cdd0)}}</style>") }
+    if name == "violet" { return html("<style>:root{{--a:light-dark(#6246b5,#bba9fb)}}</style>") }
+    if name == "rust" { return html("<style>:root{{--a:light-dark(#9a4312,#f0a477)}}</style>") }
+    if name == "rose" { return html("<style>:root{{--a:light-dark(#a82a5c,#f59bbd)}}</style>") }
+    return if name == "ink" { html("<style>:root{{--a:var(--ink)}}</style>") } else { html("") }
+}
+
+fn room(used: Used) -> Html {
+    let tight = if used.tight { html("<style>:root{{--gap:1rem;--pad:.75rem;--cell:.32rem}}</style>") } else { html("") }
+    // Soft cards stand apart. Square ones share the line between them.
+    let soft = if used.soft { html("<style>:root{{--r:7px}}.grid{{gap:var(--gap)!important}}</style>") } else { html("") }
+    return html("{tight}{soft}")
+}
+
+fn base() -> Html {
+    return html("""
+        <style>
+        *,::before,::after{{box-sizing:border-box}}
+        html{{background:var(--ground);color:var(--ink);accent-color:var(--a);scrollbar-color:var(--edge) transparent;font:1rem/1.5 system-ui,sans-serif;-webkit-text-size-adjust:100%}}
+        body{{margin:0;min-height:100vh;display:grid;grid-template:auto 1fr auto/minmax(0,1fr)}}
+        :is(h1,h2,p,ul,ol,dl,dd,figure,pre){{margin:0;overflow-wrap:anywhere}}
+        h1,h2{{font-size:1.1rem;line-height:1.3;font-weight:650}}
+        h1{{font-size:1.75rem;letter-spacing:-.02em;text-wrap:balance}}
+        p,li,dd{{max-width:70ch}}
+        img{{max-width:100%;height:auto}}
+        .lines{{white-space:pre-line}}
+        a{{color:var(--a);text-underline-offset:.2em}}
+        a:hover{{color:var(--ink)}}
+        :focus-visible{{outline:2px solid var(--a);outline-offset:2px}}
+        ::selection{{background:var(--a);color:var(--on)}}
+        .quiet,.hint,.lead,.crumbs,#foot{{color:var(--quiet)}}
+        .off,.skip:not(:focus){{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}}
+        code,pre{{font:.9em/1.6 ui-monospace,Consolas,monospace}}
+        pre{{background:var(--wash);padding:var(--pad);overflow:auto;tab-size:4}}
+        svg{{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}}
+        </style>
+        """)
+}
+
+// The bar with the name and the navigation, the column in the middle, and the foot.
+fn frame() -> Html {
+    return html("""
+        <style>
+        .skip{{position:fixed;z-index:9;padding:.5rem 1rem;background:var(--a);color:var(--on)}}
+        #bar{{background:var(--panel);border-bottom:var(--rule);display:flex;align-items:center;gap:0 2rem;padding:0 max(1.25rem,50vw - 34rem);min-height:3.5rem}}
+        #bar a{{color:inherit;text-decoration:none}}
+        #bar .name{{font-size:1.1rem;font-weight:700}}
+        #nav{{position:static;flex:1;width:auto;display:flex;align-items:center;gap:0 1.5rem;margin:0;padding:0;border:0;overflow:visible;background:none;color:inherit}}
+        #nav>a{{display:flex;gap:.5rem;padding:1rem 0;border-block:2px solid transparent;color:var(--quiet)}}
+        #nav>a:hover{{color:var(--ink)}}
+        #nav>[aria-current=page]{{color:var(--ink);font-weight:600;border-bottom-color:var(--a)}}
+        .who{{display:flex;align-items:center;gap:.25rem 1.25rem;margin-left:auto}}
+        #main,#foot{{width:100%;max-width:70.5rem;margin:0 auto;padding:2rem 1.25rem 3rem}}
+        #main:focus{{outline:0}}
+        .who button{{padding:0;background:none}}
+        :is(.who a,.who button):hover{{text-decoration:underline}}
+        #foot{{padding-block:1rem;font-size:.9rem}}
+        #foot a,.crumbs a{{color:inherit;padding:.15rem 0}}
+        .title{{justify-content:space-between}}
+        .lead{{margin-top:-1rem}}
+        .crumbs{{font-size:.9rem;margin-bottom:-1rem}}
+        .crumbs>*+*::before{{content:"/";margin-right:.5rem}}
+        @media(min-width:56rem){{.burger{{display:none}}}}
+        @media(max-width:55.99rem){{#bar{{position:sticky;top:0;z-index:5;justify-content:space-between}}
+        #nav{{display:none;position:fixed;inset:3.5rem 0 auto;max-height:calc(100dvh - 3.5rem);overflow:auto;background:var(--panel);border-bottom:var(--rule)}}
+        #nav:popover-open{{display:block}}
+        #nav>a,.who{{padding:.75rem 1.25rem;border:0}}
+        .who form{{margin-left:auto}}
+        #nav>[aria-current=page]{{background:var(--a);color:var(--on)}}}}
+        </style>
+        """)
+}
+
+// The navigation at the side, where there is room for it.
+fn side() -> Html {
+    return html("""
+        <style>
+        @media(min-width:56rem){{.side{{grid-template:1fr auto/15rem minmax(0,1fr)}}
+        .side #bar{{grid-row:1/3;position:sticky;top:0;height:100vh;flex-direction:column;align-items:stretch;padding:1.25rem 0;border:0;border-right:var(--rule);overflow:auto}}
+        .side .name{{padding:0 1.25rem 1.25rem}}
+        .side #nav{{flex-direction:column;align-items:stretch}}
+        .side #nav>a{{padding:.45rem 1.25rem;border:0}}
+        .side #nav>a:hover{{background:var(--wash)}}
+        .side .who{{margin:auto 0 0;padding:1rem 1.25rem 0;flex-wrap:wrap}}
+        .side :is(#main,#foot){{margin:0;max-width:78rem;padding-inline:2.5rem}}
+        .side #nav>[aria-current=page]{{color:var(--on);background:var(--a)}}}}
+        </style>
+        """)
+}
+
+// What a page is put together from. Cards that stand in a grid share the line between them.
+fn parts() -> Html {
+    return html("""
+        <style>
+        .stack{{--g:var(--gap);display:grid;gap:var(--g);grid-template-columns:minmax(0,1fr);align-content:start}}
+        .part{{--g:.9rem;margin-top:.5rem}}
+        .card{{--g:.75rem;background:var(--panel);outline:var(--rule);border-radius:var(--r);padding:var(--pad)}}
+        .grid{{--min:15rem;display:grid;gap:1px;grid-template-columns:repeat(auto-fit,minmax(max(var(--min),100%/(var(--n) + 1) + 1px),1fr))}}
+        .grid:has(>.stat){{--min:9rem}}
+        .g1{{--n:1}}.g2{{--n:2}}.g3{{--n:3}}.g4{{--n:4}}.g5{{--n:5}}.g6{{--n:6}}
+        @media(min-width:60rem){{.split{{grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start}}}}
+        .row,.person{{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}}
+        .person{{display:inline-flex}}
+        .stat{{--g:.1rem}}
+        .stat b{{font-size:1.75rem;line-height:1.25;overflow-wrap:anywhere}}
+        .stat span,.hint,.error{{font-size:.9rem}}
+        .facts{{display:grid;grid-template-columns:minmax(0,11rem) minmax(0,1fr);border-top:var(--rule)}}
+        .facts>*{{max-width:none;padding:var(--cell) 1rem var(--cell) 0;border-bottom:var(--rule)}}
+        .plain{{--t:var(--quiet)}}.accent{{--t:var(--a)}}.good{{--t:var(--good)}}.warn{{--t:var(--warn)}}.bad{{--t:var(--bad)}}
+        .wide,pre,.empty,progress,.badge,.notice,.avatar{{border-radius:var(--r)}}
+        .badge,.notice,.avatar{{background:color-mix(in srgb,var(--t) 12%,var(--panel))}}
+        .badge{{padding:.1rem .5rem;font-size:.85rem;font-weight:600;white-space:nowrap;color:var(--t)}}
+        .notice{{display:grid;grid-template-columns:auto 1fr;gap:0 .75rem;padding:.8rem var(--pad);border:1px solid var(--t)}}
+        .notice svg{{color:var(--t);margin-top:.12em}}
+        .empty{{--g:.6rem;justify-items:center;padding:3rem var(--pad);text-align:center;border:1px dashed var(--edge)}}
+        .steps{{display:flex;flex-wrap:wrap;gap:.75rem 0;padding:0;list-style:none;counter-reset:s}}
+        .steps li{{flex:1 1 5rem;counter-increment:s;padding-top:.6rem;border-top:3px solid var(--line);color:var(--quiet)}}
+        .steps li::before{{content:counter(s) ". "}}
+        .steps .past,.steps [aria-current]{{border-color:var(--a)}}
+        .meter{{display:grid;grid-template-columns:1fr auto;gap:.3rem}}
+        progress{{grid-column:1/3;appearance:none;width:100%;height:.5rem;border:0;background:var(--line);color:var(--a);overflow:hidden}}
+        ::-webkit-progress-bar{{background:var(--line)}}::-webkit-progress-value{{background:var(--a)}}::-moz-progress-bar{{background:var(--a)}}
+        .avatar{{display:inline-grid;place-items:center;width:2rem;height:2rem;flex:none;font-size:.78rem;font-weight:650;color:var(--t)}}
+        .spark{{display:inline-flex;align-items:end;gap:1px;height:1.2rem;vertical-align:middle}}.spark i{{width:.3rem;height:var(--y,100%);background:var(--a);forced-color-adjust:none}}
+        .y1{{--y:12%}}.y2{{--y:25%}}.y3{{--y:37%}}.y4{{--y:50%}}.y5{{--y:62%}}.y6{{--y:75%}}.y7{{--y:87%}}
+        .tabs{{display:flex;flex-wrap:wrap;gap:0 1.5rem}}
+        nav.tabs{{border-bottom:var(--rule)}}
+        .tabs>:is(a,label){{padding:.5rem 0;margin-bottom:-1px;border-bottom:2px solid transparent;color:var(--quiet);text-decoration:none;cursor:pointer}}
+        .tabs>:hover,.steps [aria-current]{{color:var(--ink)}}
+        .tabs>[aria-current=page],.tabs>:checked+label{{color:var(--ink);font-weight:600;border-color:var(--a)}}
+        .tabs>:focus-visible+label{{outline:2px solid var(--a)}}
+        .tabs>section{{display:none;order:1;width:100%;border-top:var(--rule);padding-top:var(--gap)}}
+        .tabs>:checked+label+section{{display:grid}}
+        .more{{border-block:var(--rule)}}.more+.more{{margin-top:calc(-1px - var(--g))}}
+        summary{{padding:.7rem 0;font-weight:600;cursor:pointer}}
+        summary:hover{{color:var(--a)}}
+        .more>.stack{{padding-bottom:1.1rem}}
+        </style>
+        """)
+}
+
+fn tables() -> Html {
+    return html("""
+        <style>
+        .wide{{overflow-x:auto;border:var(--rule)}}
+        table{{width:100%;border-collapse:collapse;background:var(--panel);font-variant-numeric:tabular-nums}}
+        th,td{{padding:var(--cell) .9rem;text-align:left;vertical-align:top;overflow-wrap:break-word}}
+        tbody>*>*,tfoot>*>*{{border-top:var(--rule)}}
+        thead th{{font-size:.88rem;font-weight:600;color:var(--quiet);white-space:nowrap}}
+        thead a{{color:inherit;text-decoration:none;padding:.3rem 0}}
+        [aria-sort=ascending] a::after{{content:" ↑"}}[aria-sort=descending] a::after{{content:" ↓"}}
+        tbody tr:hover{{background:var(--wash)}}
+        tfoot{{font-weight:600}}
+        caption{{background:var(--panel);text-align:left;padding:.8rem .9rem;font-weight:650}}
+        .n1 tr>:nth-child(1),.n2 tr>:nth-child(2),.n3 tr>:nth-child(3),.n4 tr>:nth-child(4),.n5 tr>:nth-child(5),.n6 tr>:nth-child(6),.n7 tr>:nth-child(7),.n8 tr>:nth-child(8){{text-align:right;white-space:nowrap}}
+        @media(max-width:40rem){{th,td{{padding-inline:.6rem}}.o1 tr>:nth-child(1),.o2 tr>:nth-child(2),.o3 tr>:nth-child(3),.o4 tr>:nth-child(4),.o5 tr>:nth-child(5),.o6 tr>:nth-child(6),.o7 tr>:nth-child(7),.o8 tr>:nth-child(8){{display:none}}}}
+        .pages>*{{min-width:2.25rem;padding:.35rem .6rem;text-align:center;text-decoration:none;color:inherit}}
+        .pages a:hover{{background:var(--wash)}}
+        .pages [aria-current]{{background:var(--a);color:var(--on)}}
+        </style>
+        """)
+}
+
+// Fields and buttons are styled by their elements, so the form of the log-in, which the server writes, looks the same.
+fn forms() -> Html {
+    return html("""
+        <style>
+        form{{display:grid;gap:1.1rem}}
+        .form{{max-width:36rem;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+        .form>*{{grid-column:1/-1}}
+        @media(min-width:30rem){{.form>.half{{grid-column:auto}}}}
+        .card>.form{{max-width:none}}
+        .field,form p>label{{display:grid;gap:.3rem;min-width:0;border:0;margin:0;padding:0}}
+        .field>label,legend,form p>label{{font-weight:600;padding:0}}
+        i.must,.error,p[role=alert]{{color:var(--bad);font-style:normal;font-weight:600}}
+        .hint:empty,.error:empty{{display:none}}
+        input,select,textarea,button,.go{{font:inherit;color:inherit;border-radius:var(--r);min-height:2.5rem;border:1px solid var(--edge)}}
+        input,select,textarea{{width:100%;min-width:0;padding:.45rem .7rem;background:var(--panel)}}
+        :is(input,select,textarea):hover{{border-color:var(--ink)}}
+        [aria-invalid=true]{{border:2px solid var(--bad)}}
+        textarea{{min-height:7rem;max-height:30rem;resize:vertical;field-sizing:content}}
+        ::placeholder{{color:var(--quiet);opacity:1}}
+        ::file-selector-button{{font:inherit;color:inherit;margin-right:.7rem;padding:.1rem .7rem;background:var(--wash);border:1px solid var(--edge);border-radius:var(--r)}}
+        [type=checkbox],[type=radio]{{width:1.15rem;min-height:1.15rem;margin:.18rem 0;flex:none}}
+        .field>.tick{{display:flex;gap:.6rem;font-weight:400;padding:.15rem 0}}
+        button,.go{{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;justify-self:start;padding:.45rem 1.05rem;font-weight:600;line-height:1.3;border-color:var(--a);background:var(--a);color:var(--on);text-decoration:none;cursor:pointer}}
+        button:hover,.go:hover{{background:color-mix(in srgb,var(--a) 85%,var(--ink))}}
+        button:active{{translate:0 1px}}
+        [aria-busy] main{{opacity:.6;cursor:progress;transition:opacity .2s .4s}}
+        .second{{background:var(--panel);border-color:var(--edge);color:var(--ink)}}
+        .calm,.danger{{background:none;border-color:transparent;color:var(--ink)}}
+        .second:hover,.calm:hover{{background:var(--wash)}}
+        .danger{{border-color:var(--bad);color:var(--bad)}}
+        .danger:hover,dialog .danger{{background:var(--bad);color:var(--on)}}
+        td form{{display:inline-grid}}
+        td :is(button,.go){{min-height:1.75rem;padding:0 .6rem;font-size:.9rem}}
+        .filter{{display:flex;flex-wrap:wrap;align-items:end;gap:.75rem}}
+        .filter .field{{flex:1 1 9rem;max-width:20rem}}
+        </style>
+        """)
+}
+
+// A page for one thing only. Doom writes the forms of the accounts without classes, so their parts have their look by what they
+// are: a picture to scan, a list of sessions or codes, a hint, and buttons that ask for nothing.
+fn door() -> Html {
+    return html("""
+        <style>
+        .door{{grid-template:auto auto/1fr;align-content:center}}
+        .door>*{{max-width:28rem!important}}
+        .door h2{{border-top:var(--rule);padding-top:1rem;margin-top:.5rem}}
+        .door br{{display:none}}
+        .door small{{display:block;margin-top:.3rem;font-size:.9rem;color:var(--quiet)}}
+        .door ul{{padding:0;list-style:none}}
+        .door li{{padding:.35rem 0;break-inside:avoid}}
+        .door ul:has(code){{columns:11rem}}
+        .door svg[role=img]{{display:block;width:15rem;max-width:100%;height:auto;stroke:none}}
+        .door form:not(:has(label)) button{{background:var(--panel);border-color:var(--edge);color:var(--ink)}}
+        .door form:not(:has(label)) button:hover{{background:var(--wash)}}
+        </style>
+        """)
+}
+
+// What lies above the page: menus, dialogs and tips. The browser opens and closes them without a script.
+fn layers() -> Html {
+    return html("""
+        <style>
+        .pop,dialog{{text-align:left;white-space:normal;background:var(--panel);color:var(--ink);border:1px solid var(--edge);border-radius:var(--r);box-shadow:0 12px 32px -8px #0006;padding:var(--pad)}}
+        .pop{{max-width:min(22rem,100vw - 2rem)}}
+        @supports(position-area:bottom){{.pop{{inset:auto;margin:.35rem 0;position-area:bottom span-right;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline}}}}
+        .menu{{padding:.35rem 0;min-width:10rem}}
+        .menu :is(a,button){{display:flex;width:100%;padding:.4rem 1rem;border:0;justify-content:start;background:none;color:var(--ink);font-weight:400;text-decoration:none;outline-offset:-2px}}
+        .menu :is(a,button):hover{{background:var(--wash)}}
+        .menu .danger{{color:var(--bad)}}
+        dialog{{width:min(30rem,100vw - 2rem);margin:auto}}
+        dialog h2{{padding-right:2rem}}
+        .away{{position:absolute;top:.5rem;right:.5rem;padding:.6rem}}
+        ::backdrop{{background:#0008}}.pop::backdrop{{background:none}}#nav::backdrop{{top:3.5rem}}
+        .tip,.tip:hover{{min-height:0;padding:0;border-width:0 0 1px;border-style:dashed;background:none;color:inherit;font-weight:inherit;cursor:help}}
+        .tip+.pop{{background:var(--ink);color:var(--ground);padding:.6rem .9rem}}
+        </style>
+        """)
+}
+
+// A message that goes away by itself after eight seconds, and stays as long as somebody points at it.
+fn toast() -> Html {
+    return html("""
+        <style>
+        .toast{{position:fixed;background:var(--ink);color:var(--ground);border-radius:var(--r);padding:.6rem .9rem;box-shadow:0 12px 32px -8px #0006;z-index:8;right:1.25rem;bottom:1.25rem;max-width:min(24rem,100vw - 2.5rem);font-weight:600;animation:in .25s ease-out,out .2s 8s forwards}}
+        .toast:hover{{animation-play-state:paused}}
+        @keyframes in{{from{{opacity:0;translate:0 1rem}}}}
+        @keyframes out{{to{{opacity:0;visibility:hidden}}}}
+        @media(prefers-reduced-motion:reduce){{.toast{{animation:out 1ms 8s forwards}}}}
+        </style>
+        """)
+}
+
+fn media() -> Html {
+    return html("""
+        <style>
+        @media(prefers-reduced-motion:reduce){{button:active{{translate:0}}}}
+        @media(forced-colors:active){{:root{{color-scheme:light dark}}[aria-current=page],:checked+label{{outline:2px solid Highlight;outline-offset:-2px}}}}
+        @media print{{:root{{color-scheme:light;--ground:#fff;font-size:10pt}}body{{display:block}}#bar,#foot,.title .row,.pages,.toast,form,button,.go,dialog,.skip{{display:none}}#main{{max-width:none;padding:0}}.wide{{overflow:visible}}.tabs>section{{display:grid}}tr,.card,figure{{break-inside:avoid}}}}
+        </style>
+        """)
+}
+
+// Charts bring this themselves, so a page without one does not carry it. A number from 0 to 1000 comes in as three digits,
+// each one a class: h4 t2 u7 is 427. A second number uses i, s and w. So no value ever stands in a style.
+pub fn charts() -> Html {
+    return html("""
+        <style>
+        .v{{--h:0;--t:0;--u:0;--i:0;--s:0;--w:0;--v:calc(var(--h)*100 + var(--t)*10 + var(--u));--z:calc(var(--i)*100 + var(--s)*10 + var(--w));forced-color-adjust:none}}
+        .h1{{--h:1}}.h2{{--h:2}}.h3{{--h:3}}.h4{{--h:4}}.h5{{--h:5}}.h6{{--h:6}}.h7{{--h:7}}.h8{{--h:8}}.h9{{--h:9}}.h10{{--h:10}}
+        .t1{{--t:1}}.t2{{--t:2}}.t3{{--t:3}}.t4{{--t:4}}.t5{{--t:5}}.t6{{--t:6}}.t7{{--t:7}}.t8{{--t:8}}.t9{{--t:9}}
+        .u1{{--u:1}}.u2{{--u:2}}.u3{{--u:3}}.u4{{--u:4}}.u5{{--u:5}}.u6{{--u:6}}.u7{{--u:7}}.u8{{--u:8}}.u9{{--u:9}}
+        .i1{{--i:1}}.i2{{--i:2}}.i3{{--i:3}}.i4{{--i:4}}.i5{{--i:5}}.i6{{--i:6}}.i7{{--i:7}}.i8{{--i:8}}.i9{{--i:9}}.i10{{--i:10}}
+        .s1{{--s:1}}.s2{{--s:2}}.s3{{--s:3}}.s4{{--s:4}}.s5{{--s:5}}.s6{{--s:6}}.s7{{--s:7}}.s8{{--s:8}}.s9{{--s:9}}
+        .w1{{--w:1}}.w2{{--w:2}}.w3{{--w:3}}.w4{{--w:4}}.w5{{--w:5}}.w6{{--w:6}}.w7{{--w:7}}.w8{{--w:8}}.w9{{--w:9}}
+        .c0{{--c:var(--a)}}.c1{{--c:light-dark(#257de0,#338ced)}}.c2{{--c:light-dark(#f47230,#e76624)}}.c3{{--c:light-dark(#00b894,#00a888)}}.c4{{--c:light-dark(#f2a600,#d28e05)}}.c5{{--c:light-dark(#ee7fac,#e24d8b)}}.c6{{--c:light-dark(#008a17,#0aac23)}}
+        .grid>.chart{{height:100%}}
+        figcaption{{font-weight:650}}
+        .key{{display:flex;flex-wrap:wrap;gap:.2rem 1.1rem;padding:0;list-style:none;font-size:.9rem;color:var(--quiet)}}
+        .dot{{display:inline-block;width:.65rem;height:.65rem;margin-right:.45rem;background:var(--c);border-radius:2px;forced-color-adjust:none}}
+        .chart .more{{border:0;font-size:.9rem}}.chart summary{{padding:.1rem 0;font-weight:400;color:var(--quiet)}}
+        .bars tr>*{{border:0;padding:.22rem 0;vertical-align:middle;background:none}}
+        .bars tr:hover,.heat tr:hover{{background:none}}
+        .bars th{{font-weight:400;padding-right:.9rem;width:1%;min-width:4rem}}
+        .bars td{{padding-right:6.5rem;white-space:nowrap}}
+        .bars .bar{{display:inline-flex;gap:2px;vertical-align:middle;width:calc(var(--v)*.1%);min-width:2px;height:1.15rem;margin-right:.55rem;border-radius:0 3px 3px 0;overflow:hidden;background:var(--c)}}
+        .bar.many{{background:none}}
+        .many i{{flex:var(--v) 0 0px;background:var(--c)}}
+        .plot{{display:grid;grid-template:12rem auto/auto minmax(0,1fr);gap:.35rem .6rem;padding-top:.6rem;font-size:.8rem;color:var(--quiet);font-variant-numeric:tabular-nums}}
+        .axis{{display:flex;flex-direction:column;justify-content:space-between;text-align:right;margin:-.6rem 0}}
+        .space{{position:relative;border-bottom:1px solid var(--edge);background:linear-gradient(var(--line) 1px,transparent 1px) 0 0/100% 25%}}
+        .slots,.curve{{position:absolute;inset:0;display:flex}}
+        .slots>*{{flex:1;position:relative;min-width:0}}
+        .slots .bar{{position:absolute;bottom:0;left:50%;translate:-50%;width:min(70%,1.5rem);height:calc(var(--v)*.1%);background:var(--c);border-radius:3px 3px 0 0}}
+        .slots>:hover{{background:color-mix(in srgb,var(--ink) 7%,transparent)}}
+        .slots .point{{position:absolute;left:calc(50% - .3rem);bottom:calc(var(--v)*.1% - .3rem);width:.6rem;height:.6rem;border-radius:9px;background:var(--c);outline:2px solid var(--panel);opacity:0}}
+        .slots>:hover .point,.slots>:last-child .point{{opacity:1}}
+        .slots span{{display:none;position:absolute;z-index:3;bottom:calc(100% + .2rem);left:50%;translate:-50%;padding:.35rem .6rem;background:var(--ink);color:var(--ground);white-space:nowrap;pointer-events:none}}
+        .slots>:nth-last-child(-n+2) span{{left:auto;right:0;translate:0}}.slots>:nth-child(-n+2) span{{left:0;right:auto;translate:0}}
+        .slots>:hover span{{display:block}}
+        .curve::before,.curve::after{{content:"";flex:.5}}
+        .curve i{{flex:1;min-width:0;position:relative;container-type:size}}
+        .curve i::before{{content:"";position:absolute;left:0;bottom:calc(var(--v)*.1% - 1px);height:2px;border-radius:2px;background:var(--c);transform-origin:0 50%;width:hypot(100cqw,(var(--z) - var(--v))*.1cqh);rotate:atan2((var(--v) - var(--z))*.1cqh,100cqw)}}
+        .area{{opacity:.12}}.curve.area i::before{{content:none}}
+        .area i::after{{content:"";position:absolute;inset:0 -.5px;background:var(--c);clip-path:polygon(0 calc(100% - var(--v)*.1%),100% calc(100% - var(--z)*.1%),100% 100%,0 100%)}}
+        .names{{display:flex;grid-column:2}}.names>*{{flex:1;min-width:0;display:flex;justify-content:center;white-space:nowrap;font-weight:400}}.far{{visibility:hidden}}.chart{{container-type:inline-size}}@container(min-width:30rem){{.far{{visibility:visible}}.bars th{{min-width:9rem}}}}
+        .ring{{display:flex;flex-wrap:wrap;align-items:center;gap:1rem 2rem}}
+        .donut{{position:relative;width:10rem;aspect-ratio:1;display:grid;place-items:center;font-size:1.35rem;font-weight:650}}
+        .donut i{{position:absolute;inset:0;border-radius:50%;background:conic-gradient(transparent calc(var(--v)*.36deg),var(--c) 0 max(var(--v)*.36deg + .4deg,var(--z)*.36deg - 1.4deg),transparent 0);mask:radial-gradient(closest-side,transparent 68%,#000 69%)}}
+        .ring table{{flex:1 1 13rem;width:auto}}.ring tr>*{{font-weight:400;padding-inline:0 .5rem}}
+        .heat :is(td,thead th){{text-align:center;padding-inline:.3rem}}
+        .heat tr>*{{border:0}}.heat td{{border:1px solid var(--panel);min-width:2.2rem}}.heat tbody th{{font-weight:400}}
+        .k1,.k2,.k3{{background:color-mix(in srgb,var(--a) var(--k),var(--panel))}}.k1{{--k:12%}}.k2{{--k:24%}}.k3{{--k:36%}}.k4{{background:var(--a);color:var(--on)}}
+        </style>
+        """)
+}

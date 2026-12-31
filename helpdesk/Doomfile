@@ -1,18 +1,35 @@
 [package]
 name = "helpdesk"
-version = "1.0.0"
+version = "2.0.0"
 entry = "src/main.doom"
 
+# One database, one port, one folder for pictures, one mail server, and a model on this computer, if there is one.
 [grants]
 db = true
 "http.serve" = ["8082"]
-secrets = ["STAFF_PASSWORD"]
+"fs.read" = ["pictures/"]
+"fs.write" = ["pictures/"]
+mail = ["smtp.example.com"]
+net = ["http://127.0.0.1:11434"]
 log = true
 
-[dependencies.kit]
-path = "vendor/kit"
+[dependencies.chat]
+path = "vendor/chat"
 
-[dependencies.kit.sha256]
-kit = "06d54ccea00b7209883fd0384807e4a8e708ae68b080a019e42da5f5c8a96d1a"
+[dependencies.chat.sha256]
+chat = "195b1020202a467ecddc312cb29f5eec51b5ca6b827af7c6edb68be77c0f617f"
 
-[dependencies.kit.grants]        # what it may do at most
+[dependencies.chat.grants]        # what it may do at most
+
+[dependencies.ui]
+path = "vendor/ui"
+
+[dependencies.ui.sha256]
+ui = "8f1af6993c403edacda544f0589f6d692c585076d52bda078a18d9e455161589"
+ui_chart = "2ba6e8a10ac4b92746680908ce704a5931220b0ad7b51e2745607a4653951d1f"
+ui_form = "963e672ed4d6e69dd5c7713c48dc63c055f7608638e145828f20d64d40343063"
+ui_part = "024d2d2c14fe901be66aaebd5bb499fc14eebfc65de50d30bf2c7f4eaec66e96"
+ui_style = "fa7bbb6ef681bd21443605cb968ac6f5a6a125bc5a3e50489fa4b527e4b97a01"
+ui_text = "52d840f379e038792de23d230d966fbd8d62f3030e1261c363efe7c13b05dc75"
+
+[dependencies.ui.grants]        # what it may do at most

@@ -1,24 +1,17 @@
 module money_test
 import money
 
-fn test_amounts_are_shown() -> Bool {
-    return money.show(0) == "0.00" && money.show(5) == "0.05" && money.show(123456) == "1,234.56" && money.show(100000000) == "1,000,000.00"
-}
-
-fn is(found: Option[Int], want: Int) -> Bool { return match found { some(n) => n == want, none => false } }
-
-fn test_amounts_are_read() -> Bool {
-    return is(money.read("12"), 1200) && is(money.read("12.5"), 1250) && is(money.read("0.07"), 7)
-}
-
-fn test_nonsense_is_no_amount() -> Bool {
-    return money.read("") == none && money.read("-5") == none && money.read("1.234") == none && money.read("1e9") == none && money.read("1.2.3") == none && money.read(".5") == none
-}
-
-// What is shown can be read again, for every amount below 1,000.
-fn test_there_and_back(cents: Int) -> Bool {
-    if cents < 0 || cents >= 100000 { return true }
-    return is(money.read(money.show(cents)), cents)
-}
+fn test_a_line_has_a_total() -> Bool { return money.total(money.Line { what: "Tea", count: 3, cents: 450 }) == 1350 }
 
 fn test_tax_is_rounded() -> Bool { return money.tax(1050, 19) == 200 && money.tax(1000, 0) == 0 && money.tax(1, 50) == 1 }
+
+fn test_lines_come_together() -> Bool {
+    let lines = [money.Line { what: "Design", count: 1, cents: 185000 }, money.Line { what: "Hours", count: 14, cents: 9550 }]
+    return money.bill(money.net(lines), 19).gross == 379253
+}
+
+fn test_plain_amounts() -> Bool { return money.plain(0) == "0.00" && money.plain(5) == "0.05" && money.plain(123450) == "1234.50" }
+
+fn r043_a_negative_price_is_no_line() { money.Line { what: "Refund", count: 1, cents: int(input("-1")) } }
+
+fn r042_no_amount_is_too_large_for_the_tax() { money.tax(int(input("1000000000001")), 19) }

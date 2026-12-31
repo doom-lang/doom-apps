@@ -1,67 +1,60 @@
 // Money in cents. The contracts say what must never happen to an amount, and the machine holds the app to them.
 module money
-import kit
 
-// One hundred million, in cents. Larger amounts are refused and not rounded.
-pub fn most() -> Int
-    ensures result == 10000000000
-{
-    return 10000000000
-}
+// A line of an invoice. `keeps` holds for every value of this type, also for a row of the database.
+pub struct Line { what: Str, count: Int, cents: Int }
+    keeps count >= 1 && count <= 10000
+    keeps cents >= 0 && cents <= 1000000
 
-pub fn line(count: Int, cents: Int) -> Int
-    requires count > 0 && count <= 10000
-    requires cents >= 0 && cents <= 1000000
+pub struct Bill { net: Int, tax: Int, gross: Int }
+    keeps net >= 0 && tax >= 0 && gross == net + tax
+
+// One hundred lines at the largest price.
+pub const MOST = 1000000000000
+pub const LINES = 100
+
+pub fn total(line: Line) -> Int
     ensures result >= 0 && result <= 10000000000
 {
-    return count * cents
+    return line.count * line.cents
+}
+
+pub fn net(lines: List[Line]) -> Int
+    requires len(lines) <= LINES
+    ensures result >= 0 && result <= MOST
+{
+    let sum = 0
+    for line in lines
+        invariant sum >= 0 && sum <= done * 10000000000
+    {
+        sum = sum + total(line)
+    }
+    return sum
+}
+
+// 123450 as 1234.50, for programs that read numbers.
+pub fn plain(cents: Int) -> Str
+    requires cents >= 0
+{
+    let whole = cents / 100
+    let rest = text.pad(str(cents % 100), 2, "0")
+    return "{whole}.{rest}"
 }
 
 // Rounded to the nearest cent, and halves up.
 pub fn tax(net: Int, percent: Int) -> Int
-    requires net >= 0 && net <= 1000000000000
+    requires net >= 0 && net <= MOST
     requires percent >= 0 && percent <= 100
-    ensures result >= 0
+    ensures result >= 0 && result <= net
 {
     return (net * percent + 50) / 100
 }
 
-pub fn gross(net: Int, percent: Int) -> Int
-    requires net >= 0 && net <= 1000000000000
+pub fn bill(net: Int, percent: Int) -> Bill
+    requires net >= 0 && net <= MOST
     requires percent >= 0 && percent <= 100
-    ensures result >= net
+    ensures result.gross >= net && result.gross <= 2 * net
 {
-    return net + tax(net, percent)
-}
-
-// 1234567 as 12,345.67
-pub fn show(cents: Int) -> Str
-    requires cents >= 0
-{
-    let rest = kit.two(cents % 100)
-    let whole = cents / 100
-    let out = ""
-    while whole >= 1000 {
-        let part = str(whole % 1000)
-        while len(part) < 3 { part = "0{part}" }
-        out = ",{part}{out}"
-        whole = whole / 1000
-    }
-    return "{whole}{out}.{rest}"
-}
-
-// "12", "12.5" and "12.50" as cents. Anything else is none.
-pub fn read(s: Str) -> Option[Int] {
-    let parts = text.split(s, ".")
-    if len(parts) > 2 { return none }
-    let whole = match kit.number(parts[0]) { some(n) => n, none => -1 }
-    if whole < 0 || whole > 10000 { return none }
-    if len(parts) == 1 { return some(whole * 100) }
-    let after = parts[1]
-    if len(after) == 1 { after = "{after}0" }
-    if len(after) != 2 { return none }
-    match kit.number(after) {
-        some(n) => { return some(whole * 100 + n) }
-        none => { return none }
-    }
+    let tax = tax(net, percent)
+    return Bill { net: net, tax: tax, gross: net + tax }
 }

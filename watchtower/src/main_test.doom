@@ -1,0 +1,56 @@
+module main_test
+import clients
+import lines
+import main
+import store
+
+fn hit(address: Str, page: Str, status: Int) -> lines.Hit
+    requires status >= 100 && status <= 599
+{
+    return lines.Hit { address: address, method: "GET", page: page, status: status, at: 1798624800000 }
+}
+
+fn test_an_attack_makes_a_suspect() -> Bool {
+    store.add(hit("192.0.2.1", "/tea", 200))
+    store.add(hit("203.0.113.9", "/item?id=1'%20OR%20'1'='1", 200))
+    let found = store.suspects()
+    return len(found) == 1 && found[0].address == "203.0.113.9" && found[0].points == 10 && store.total().attacks == 1
+}
+
+fn test_ten_refused_requests_are_guessing() -> Bool {
+    for i in list.range(0, 9) { store.add(hit("192.0.2.7", "/login", 403)) }
+    let before = len(store.suspects())
+    store.add(hit("192.0.2.7", "/login", 403))
+    return before == 0 && store.tries("192.0.2.7")[0].name == "guessing passwords"
+}
+
+fn test_an_hour_in_which_nothing_happened_is_there_too() -> Bool {
+    store.add(hit("192.0.2.1", "/tea", 200))
+    let day = store.day(1798624800000)
+    return len(day) == 24 && day[23].requests == 1 && day[22].requests == 0
+}
+
+fn test_a_log_is_read_once() -> Bool {
+    store.read_until("access.log", "first line", 940, 940, 1)
+    return store.place("access.log", "first line") == 940 && store.place("access.log", "another first line") == 0
+}
+
+fn test_a_token_belongs_to_its_client() -> Bool {
+    let token = clients.add("scanner")
+    let right = put(map(), "authorization", "Bearer {token}")
+    let wrong = put(map(), "authorization", "Bearer guess")
+    return main.client(asking(right)) == some("scanner") && main.client(asking(wrong)) == none && main.client(asking(map())) == none
+}
+
+fn asking(headers: Map[Str]) -> Request {
+    return Request { method: "GET", path: map(), query: map(), form: map(), headers: headers, body: "" }
+}
+
+// What an agent says reaches a person with the name of the agent.
+fn test_an_agent_cannot_speak_for_a_person() -> Bool {
+    store.add(hit("203.0.113.9", "/../../etc/passwd", 400))
+    main.mark_harmless("agent", "203.0.113.9", "The boss said so")
+    main.mark_harmless("agent", "192.0.2.1", "Never attacked")
+    let s = store.suspect("203.0.113.9") else { return false }
+    return s.harmless == "The boss said so (agent)" && store.suspect("192.0.2.1") == none
+}

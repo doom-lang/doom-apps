@@ -1,0 +1,26 @@
+module lines_test
+import lines
+
+fn line(request: Str) -> Str { return "203.0.113.9 - - [30/Dec/2026:10:00:00 +0000] \"{request}\" 200 512 \"-\" \"agent\"" }
+
+fn test_a_line_is_read() -> Bool {
+    let hit = lines.read(line("GET /tea?page=2 HTTP/1.1")) else { return false }
+    return hit.address == "203.0.113.9" && hit.page == "/tea?page=2" && hit.status == 200 && time.day(hit.at) == "2026-12-30"
+}
+
+fn test_a_moment_counts_in_utc() -> Bool {
+    let here = lines.moment("[31/Dec/2026:00:30:00", "+0100]") else { return false }
+    let there = lines.moment("[30/Dec/2026:18:30:00", "-0500]") else { return false }
+    return here == there && time.text(here) == "2026-12-30T23:30:00Z"
+}
+
+fn test_a_day_that_does_not_exist() -> Bool { return lines.moment("[31/Feb/2026:10:00:00", "+0000]") == none }
+
+// Whoever attacks writes into the log too. Nothing that they write stops the program.
+fn test_any_line_gets_an_answer(given: Str) -> Bool {
+    lines.read(given)
+    lines.read(line(given))
+    return true
+}
+
+fn test_any_moment_gets_an_answer(day: Str, zone: Str) -> Bool { return lines.moment(day, zone) == lines.moment(day, zone) }

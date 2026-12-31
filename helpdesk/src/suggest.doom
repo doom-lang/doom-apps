@@ -1,0 +1,21 @@
+// An answer that a language model suggests, for the staff to read, change or throw away. It never sends anything itself.
+//
+// Off unless somebody starts the program with `--input model=NAME`. The model runs on this computer, so what a visitor wrote
+// stays here: that is why `personal.share` may stand below. What it says can be wrong, or be what the writer of the ticket talked it into.
+module suggest
+import chat
+import tickets
+needs net("http://127.0.0.1:11434")
+
+const TASK = "You help the staff of a helpdesk. Write a short, friendly answer to the last message of the visitor. If something is missing, ask for it. Promise nothing."
+
+pub fn answer(model: Str, subject: Str, said: List[tickets.Message]) -> Option[Str] {
+    let lines = ["Subject: {subject}"]
+    for m in said {
+        let who = if m.by == "" { "Visitor" } else { "Helpdesk" }
+        lines = push(lines, "{who}: {m.text}")
+    }
+    let question = chat.question(model, 400, TASK, personal.share(text.join(lines, "\n\n")))
+    let found = chat.answer(http.try_post("http://127.0.0.1:11434/v1/chat/completions", question)) else { return none }
+    return some(text.slice(found, 0, if len(found) < 4000 { len(found) } else { 4000 }))
+}

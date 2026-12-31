@@ -1,0 +1,81 @@
+// The tickets, what was said in them, and who answers. Everyone on the desk sees every ticket.
+module tickets
+needs db, fs.write("pictures/")
+
+pub enum State { Waiting, Answered, Closed }
+
+pub struct Ticket { id: Id, name: Str, subject: Str, opened: Int, state: State }
+
+// `by` is the address of whoever answered, and "" for the visitor. `picture` is the name of a file, or "".
+pub struct Message { id: Id, by: Str, text: Str, sent: Int, picture: Str }
+
+pub struct Person { address: Str, since: Int }
+
+struct Row { id: Id, name: Str, subject: Str, opened: Int, state: Str }
+struct Count { n: Int }
+
+// More would only be somebody who wants to fill the disk.
+pub const MOST_MESSAGES = 200
+const MOST_IN_A_MINUTE = 20
+
+fn read(row: Row) -> Ticket {
+    return Ticket { id: row.id, name: row.name, subject: row.subject, opened: row.opened, state: State.parse(row.state) ?? State.Waiting }
+}
+
+// What waits stands first, the oldest on top.
+pub fn all() -> List[Ticket] {
+    let rows = db.query[Row]("""
+        SELECT id, name, subject, opened, state FROM tickets
+        ORDER BY CASE state WHEN 'Waiting' THEN 0 WHEN 'Answered' THEN 1 ELSE 2 END, opened LIMIT 200
+        """)
+    return [read(row) for row in rows]
+}
+
+pub fn count(state: State) -> Int {
+    let name = State.name(state)
+    return db.query[Count]("SELECT count(*) AS n FROM tickets WHERE state = {name}")[0].n
+}
+
+pub fn find(id: Str) -> Option[Ticket] {
+    let id = id.parse(id) else { return none }
+    for row in db.query[Row]("SELECT id, name, subject, opened, state FROM tickets WHERE id = {id}") { return some(read(row)) }
+    return none
+}
+
+// The new ticket, or none if too many come in at once.
+pub fn open(name: Str, subject: Str, now: Int) -> Option[Id] {
+    let minute = now - 60000
+    if db.query[Count]("SELECT count(*) AS n FROM tickets WHERE opened > {minute}")[0].n >= MOST_IN_A_MINUTE { return none }
+    let id = id.new()
+    db.exec("INSERT INTO tickets (id, name, subject, opened, state) VALUES ({id}, {name}, {subject}, {now}, 'Waiting')")
+    return some(id)
+}
+
+pub fn set(id: Id, state: State) {
+    let name = State.name(state)
+    db.exec("UPDATE tickets SET state = {name} WHERE id = {id}")
+}
+
+pub fn messages(ticket: Id) -> List[Message] {
+    return db.query[Message]("SELECT id, by, text, sent, picture FROM messages WHERE ticket = {ticket} ORDER BY rowid")
+}
+
+pub fn say(ticket: Id, by: Str, text: Str, picture: Str, now: Int) {
+    let id = id.new()
+    db.exec("INSERT INTO messages (id, ticket, by, text, sent, picture) VALUES ({id}, {ticket}, {by}, {text}, {now}, {picture})")
+}
+
+// The name under which a picture was stored, or none if it is no picture. What the visitor calls it does not matter: the
+// first bytes say what it is.
+pub fn keep(photo: Upload) -> Option[Str] {
+    let kind = upload.kind(photo)
+    if !list.contains(["png", "jpg", "webp"], kind) { return none }
+    let id = id.new()
+    return if upload.save(photo, "pictures/{id}.{kind}") { some("{id}.{kind}") } else { none }
+}
+
+pub fn people() -> List[Person] { return db.query[Person]("SELECT address, since FROM people ORDER BY address") }
+
+pub fn add_person(address: Str, now: Int) { db.exec("INSERT OR IGNORE INTO people (address, since) VALUES ({address}, {now})") }
+
+pub fn remove_person(address: Str) { db.exec("DELETE FROM people WHERE address = {address}") }

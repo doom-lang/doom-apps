@@ -1,57 +1,77 @@
+// The app from the outside. Each test begins with an empty database and an empty folder for pictures.
 module main_test
 import main
-needs db
+import tickets
 
-struct Row { id: Id }
+const PNG = "89504e470d0a1a0a"
 
 fn request(ticket: Str, form: Map[Str]) -> Request {
     return Request { method: "POST", path: put(map(), "ticket", ticket), query: map(), form: form, headers: map(), body: "" }
 }
 
-fn tables() {
-    db.exec("CREATE TABLE tickets (id TEXT PRIMARY KEY, name TEXT, subject TEXT, opened INTEGER, closed INTEGER, waiting INTEGER)")
-    db.exec("CREATE TABLE messages (ticket_id TEXT, staff INTEGER, text TEXT, sent INTEGER)")
-}
-
-fn opened() -> Str {
-    tables()
-    main.open_ticket(request("x", put(put(put(map(), "name", "Ann"), "subject", "Printer"), "text", "It smokes.")))
-    return str(db.query[Row]("SELECT id FROM tickets")[0].id)
-}
-
 fn says(text: Str) -> Map[Str] { return put(map(), "text", text) }
 
-fn messages() -> Int { return len(db.query("SELECT text FROM messages")) }
-
-fn test_a_ticket_has_a_first_message() -> Bool {
-    opened()
-    return messages() == 1
+fn opened() -> tickets.Ticket {
+    main.open_ticket(request("x", put(put(says("It smokes."), "name", "Ann"), "subject", "Printer")), map())
+    return tickets.all()[0]
 }
 
+fn said(t: tickets.Ticket) -> Int { return len(tickets.messages(t.id)) }
+
+fn state(t: tickets.Ticket) -> tickets.State { return (tickets.find(str(t.id)) ?? t).state }
+
+fn test_a_ticket_has_a_first_message() -> Bool { return said(opened()) == 1 }
+
 fn test_an_empty_ticket_is_not_opened() -> Bool {
-    tables()
-    main.open_ticket(request("x", says("  ")))
-    return messages() == 0
+    main.open_ticket(request("x", says("  ")), map())
+    return len(tickets.all()) == 0
 }
 
 fn test_both_sides_can_write() -> Bool {
-    let id = opened()
-    main.answer(request(id, says("Unplug it.")), "staff")
-    main.write_back(request(id, says("Thank you!")))
-    return messages() == 3
+    let t = opened()
+    main.answer(request(str(t.id), says("Unplug it.")), "sue@example.com")
+    let answered = state(t) == tickets.State.Answered
+    main.write_back(request(str(t.id), says("Thank you!")), map())
+    return answered && state(t) == tickets.State.Waiting && said(t) == 3
 }
 
 fn test_nobody_writes_to_a_closed_ticket() -> Bool {
-    let id = opened()
-    main.close(request(id, map()), "staff")
-    main.answer(request(id, says("One more thing")), "staff")
-    main.write_back(request(id, says("Me too")))
-    return messages() == 1
+    let t = opened()
+    main.close(request(str(t.id), map()), "sue@example.com")
+    main.answer(request(str(t.id), says("One more thing")), "sue@example.com")
+    main.write_back(request(str(t.id), says("Me too")), map())
+    return said(t) == 1
 }
 
 // A guessed link finds nothing, whatever it is.
 fn test_a_guess_finds_nothing(guess: Str) -> Bool {
-    opened()
-    main.write_back(request(guess, says("hello")))
-    return messages() == 1
+    let t = opened()
+    main.write_back(request(guess, says("hello")), map())
+    return said(t) == 1
+}
+
+fn test_a_picture_is_kept_under_a_name_of_its_own() -> Bool {
+    let t = opened()
+    main.write_back(request(str(t.id), says("Look")), put(map(), "photo", upload.sample("../../me.png", PNG)))
+    let name = tickets.messages(t.id)[1].picture
+    return text.ends_with(name, ".png") && !text.contains(name, "me") && !text.contains(name, "/")
+}
+
+// The first bytes of a page, with the name of a picture.
+fn test_a_page_is_no_picture() -> Bool {
+    let t = opened()
+    main.write_back(request(str(t.id), says("Look")), put(map(), "photo", upload.sample("cat.png", "3c68746d6c3e")))
+    return said(t) == 1
+}
+
+fn test_the_disk_is_not_filled_with_tickets() -> Bool {
+    let made = [i for i in list.range(0, 30) if tickets.open("Eve", "x", 1000 + i) != none]
+    return len(made) == 20 && tickets.open("Mia", "y", 100000) != none
+}
+
+fn test_nobody_removes_themselves() -> Bool {
+    tickets.add_person("sue@example.com", 0)
+    let path = put(map(), "person", "sue@example.com")
+    main.remove(Request { method: "POST", path: path, query: map(), form: map(), headers: map(), body: "" }, "sue@example.com")
+    return len(tickets.people()) == 1
 }

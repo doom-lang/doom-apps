@@ -1,0 +1,17 @@
+module main_test
+import main
+
+fn test_the_usual_time_is_one_of_them(took: List[Int]) -> Bool {
+    return len(took) == 0 || list.contains(took, main.usual(took))
+}
+
+fn test_one_slow_day_changes_nothing() -> Bool { return main.usual([210, 200, 9000, 190, 205]) == 205 }
+
+fn test_much_slower_than_usual() -> Bool {
+    let before = [200, 210, 190, 205, 220]
+    return main.judged(true, 1200, before) == main.State.Slow && main.judged(true, 400, before) == main.State.Up
+}
+
+fn test_nothing_is_slow_before_we_know_it() -> Bool { return main.judged(true, 9000, [200, 210]) == main.State.Up }
+
+fn test_the_wrong_page_is_wrong_however_fast(ms: Int) -> Bool { return main.judged(false, ms, []) == main.State.Wrong }

@@ -2,182 +2,281 @@
 //
 // The link is the key to a ticket. It holds a random Id with 122 bits, so there is nothing to count through.
 module main
-import kit
-needs db, http.serve("8082"), secrets("STAFF_PASSWORD"), log
+import suggest
+import tickets
+import ui
+needs db, http.serve("8082"), fs.read("pictures/"), mail("smtp.example.com"), log
 
-login "/login" => account, sign_in
+// Nobody can join by themselves. Whoever is invited gets a link by e-mail and chooses a password with it.
+login "/login" accounts second_factor mail "https://help.example.com" => frame
 
 route GET "/" public => front
-route POST "/tickets" public => open_ticket
-route GET "/tickets/{ticket}" public => follow
-route POST "/tickets/{ticket}" public => write_back
-route GET "/desk" login shared => desk
-route GET "/desk/{ticket}" login shared => work
-route POST "/desk/{ticket}" login shared => answer
-route POST "/desk/{ticket}/close" login shared => close
+route POST "/tickets" public upload => open_ticket
+route GET "/tickets/{ticket}" public live "10s" => follow
+route POST "/tickets/{ticket}" public upload live => write_back
+route GET "/pictures/{name}" public => picture
+route GET "/desk" login shared live "10s" => desk
+route GET "/desk/{ticket}" login shared live "10s" => work
+route POST "/desk/{ticket}" login shared live => answer
+route POST "/desk/{ticket}/close" login shared live => close
+route POST "/desk/{ticket}/suggestion" login shared live => suggestion
+route GET "/people" login shared live => people
+route POST "/people" login shared fresh "5m" live => invite
+route POST "/people/{person}/remove" login shared fresh "5m" live => remove
 
-struct Account { hash: Str }
-struct Ticket { id: Id, name: Str, subject: Str, opened: Int, closed: Bool, waiting: Bool }
-struct Message { staff: Bool, text: Str, sent: Int }
+daily "07:00" => morning
 
+migrate "001 tickets" {
+    db.exec("CREATE TABLE tickets (id TEXT PRIMARY KEY, name TEXT NOT NULL, subject TEXT NOT NULL, opened INTEGER NOT NULL, state TEXT NOT NULL)")
+    db.exec("CREATE TABLE messages (id TEXT PRIMARY KEY, ticket TEXT NOT NULL REFERENCES tickets (id), by TEXT NOT NULL, text TEXT NOT NULL, sent INTEGER NOT NULL, picture TEXT NOT NULL)")
+    db.exec("CREATE INDEX messages_of ON messages (ticket)")
+}
+
+migrate "002 people" { db.exec("CREATE TABLE people (address TEXT PRIMARY KEY, since INTEGER NOT NULL)") }
+
+// `--input owner=ann@example.com` invites the first person. There is no password to begin with, so nobody can forget to change it.
 pub fn main() {
-    db.exec("CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT NOT NULL)")
-    db.exec("CREATE TABLE IF NOT EXISTS tickets (id TEXT PRIMARY KEY, name TEXT NOT NULL, subject TEXT NOT NULL, opened INTEGER NOT NULL, closed INTEGER NOT NULL, waiting INTEGER NOT NULL)")
-    db.exec("CREATE TABLE IF NOT EXISTS messages (ticket_id TEXT NOT NULL, staff INTEGER NOT NULL, text TEXT NOT NULL, sent INTEGER NOT NULL)")
-    db.exec("CREATE INDEX IF NOT EXISTS messages_of ON messages (ticket_id)")
-    // One account for the staff. Its password comes from the environment, and a new one counts from the next start.
-    let hash = password.hash(secret("STAFF_PASSWORD"))
-    db.exec("INSERT OR REPLACE INTO accounts (name, hash) VALUES ('staff', {hash})")
+    let owner = input("owner")
+    if owner != "" { welcome(owner) }
 }
 
-fn account(name: Str) -> Option[Str] {
-    for found in db.query[Account]("SELECT hash FROM accounts WHERE name = {name}") { return some(found.hash) }
-    return none
+fn welcome(address: Str) {
+    let address = text.lower(text.trim(address))
+    tickets.add_person(address, time.now())
+    account.invite(address)
 }
 
-fn sign_in(form: Html) -> Html { return kit.sheet("Helpdesk", "For the staff", html("<a href=\"/\">Open a ticket</a>"), form) }
+// Every morning, whoever is on the desk hears how many tickets wait. Doom sends no more than a mailbox can take.
+fn morning() {
+    let waiting = tickets.count(tickets.State.Waiting)
+    if waiting == 0 { return }
+    for person in tickets.people() {
+        let address = expect(person.address, "[a-z0-9.@_+-]+")
+        if !mail.send(address, "Tickets are waiting", "On the desk: {waiting}. https://help.example.com/desk") { log("no more mail today") }
+    }
+}
+
+// The look
+
+fn site() -> ui.Site {
+    let bubbles = html("""
+        <style>
+        .say{{max-width:44rem;padding:.8rem 1.1rem;background:var(--panel);outline:var(--rule);border-radius:var(--r)}}
+        .us{{margin-left:auto;background:color-mix(in srgb,var(--a) 11%,var(--panel))}}
+        .say img{{display:block;margin-top:.6rem;max-height:20rem}}
+        </style>
+        """)
+    return ui.site("Helpdesk") with { theme: ui.Theme.Auto, accent: ui.Accent.Violet, soft: true, head: [bubbles] }
+}
+
+fn visitor(title: Str, body: List[Html]) -> Html {
+    return ui.view(site() with { foot: [ui.link("/desk", "For the staff")] }, title, body)
+}
+
+fn staff(here: Str, user: Str) -> ui.Site {
+    let waiting = tickets.count(tickets.State.Waiting)
+    return site() with {
+        layout: ui.Layout.Side,
+        home: "/desk",
+        here: here,
+        nav: [ui.to("/desk", "Tickets") with { note: if waiting == 0 { "" } else { str(waiting) } }, ui.to("/people", "People")],
+        user: user,
+        account: "/login/account"
+    }
+}
+
+fn frame(title: Str, form: Html) -> Html { return ui.door(site() with { home: "/desk" }, title, form) }
+
+fn thread(t: tickets.Ticket, inside: Bool) -> Html {
+    let said = [message(t.name, m, inside) for m in tickets.messages(t.id)]
+    return ui.stack(said)
+}
+
+fn message(visitor: Str, m: tickets.Message, inside: Bool) -> Html {
+    let us = m.by != ""
+    let who = if us { if inside { m.by } else { "Helpdesk" } } else { visitor }
+    let side = if us { "us" } else { "" }
+    let when = ui.time(m.sent)
+    let body = ui.typed(m.text)
+    let picture = if m.picture == "" { html("") } else { html("<a href=\"/pictures/{m.picture}\"><img src=\"/pictures/{m.picture}\" alt=\"A picture that {who} sent\"></a>") }
+    return html("<article class=\"say {side}\" id=\"message-{m.id}\"><strong>{who}</strong> <small class=\"quiet\">{when}</small>{body}{picture}</article>")
+}
 
 // What visitors see
 
-fn front(req: Request) -> Html { return front_page("") }
-
-fn front_page(message: Str) -> Html {
-    let problem = kit.problem(message)
-    return kit.sheet("Helpdesk", "How can we help?", html("<a href=\"/desk\">Staff</a>"), html("{problem}<form class=\"f\" method=\"post\" action=\"/tickets\"><label>Your name <input name=\"name\" required maxlength=\"80\"></label><label>What is it about <input name=\"subject\" required maxlength=\"120\"></label><label>What happened <textarea name=\"text\" required maxlength=\"4000\"></textarea></label><button>Send</button></form><p class=\"quiet\">You get a private link. Keep it to read our answer.</p>"))
+fn ticket_form() -> ui.Form {
+    return ui.form("/tickets", "Send", [
+        ui.field("name", "Your name") with { most: 80, fill: "name" },
+        ui.field("subject", "What is it about") with { most: 120 },
+        ui.area("text", "What happened") with { most: 4000 },
+        photo()
+    ])
 }
 
-pub fn open_ticket(req: Request) -> Answer {
-    let name = kit.field(req.form, "name")
-    let subject = kit.field(req.form, "subject")
-    let text = kit.field(req.form, "text")
-    if !kit.filled(name, 80) || !kit.filled(subject, 120) || !kit.filled(text, 4000) {
-        return page(front_page("Please fill in all three fields."))
-    }
-    let id = id.new()
+fn photo() -> ui.Field {
+    return ui.file_field("photo", "A picture", "image/png,image/jpeg,image/webp") with { required: false, hint: "PNG, JPEG or WebP, if it helps." }
+}
+
+fn front(req: Request) -> Html { return front_page(ticket_form()) }
+
+fn front_page(form: ui.Form) -> Html {
+    return visitor("How can we help?", [ui.show(form), ui.quiet("You get a private link. Keep it to read our answer.")])
+}
+
+// The form with what is wrong with the picture, or the name under which it is stored now. No picture is "".
+fn kept(files: Map[Upload]) -> Option[Str] {
+    let photo = files["photo"] else { return some("") }
+    return tickets.keep(photo)
+}
+
+pub fn open_ticket(req: Request, files: Map[Upload]) -> Answer {
+    let form = ui.filled(ticket_form(), req.form)
+    if !form.ok { return page(front_page(form)) }
+    let picture = kept(files) else { return page(front_page(ui.wrong(form, "photo", "This is no PNG, JPEG or WebP."))) }
     let now = time.now()
-    db.exec("INSERT INTO tickets (id, name, subject, opened, closed, waiting) VALUES ({id}, {name}, {subject}, {now}, 0, 1)")
-    say(id, false, text)
+    let id = tickets.open(ui.value(form, "name"), ui.value(form, "subject"), now) else {
+        return page(front_page(ui.wrong(form, "", "Many people write to us right now. Please try it again in a minute.")))
+    }
+    tickets.say(id, "", ui.value(form, "text"), picture, now)
     log("a new ticket")
     return redirect("/tickets/{id}")
 }
 
-fn say(id: Id, staff: Bool, text: Str) {
-    let now = time.now()
-    db.exec("INSERT INTO messages (ticket_id, staff, text, sent) VALUES ({id}, {staff}, {text}, {now})")
-}
+fn missing() -> Answer { return not_found(ui.problem(site(), "Not found", "There is no such ticket.")) }
 
-fn ticket(req: Request) -> Option[Ticket] {
-    match id.parse(kit.field(req.path, "ticket")) {
-        some(id) => {
-            for t in db.query[Ticket]("SELECT id, name, subject, opened, closed, waiting FROM tickets WHERE id = {id}") { return some(t) }
-        }
-        none => {}
-    }
-    return none
+fn reply_form(id: Id) -> ui.Form {
+    return ui.form(text.url("/tickets/{id}"), "Send", [ui.area("text", "Write back") with { most: 4000 }, photo()])
 }
-
-fn thread(id: Id, name: Str) -> Html {
-    let out = html("")
-    for m in db.query[Message]("SELECT staff, text, sent FROM messages WHERE ticket_id = {id} ORDER BY rowid") {
-        let text = m.text
-        let when = kit.clock(m.sent)
-        if m.staff {
-            out = html("{out}<div class=\"say us\"><b>Helpdesk</b> <span class=\"quiet\">{when} UTC</span>\n{text}</div>")
-        } else {
-            out = html("{out}<div class=\"say\"><b>{name}</b> <span class=\"quiet\">{when} UTC</span>\n{text}</div>")
-        }
-    }
-    return out
-}
-
-fn missing() -> Answer { return not_found(kit.sheet("Helpdesk", "Not found", html("<a href=\"/\">Open a ticket</a>"), html("<p>There is no such ticket.</p>"))) }
 
 pub fn follow(req: Request) -> Answer {
-    match ticket(req) {
-        some(t) => {
-            let id = t.id
-            let said = thread(id, t.name)
-            let form = html("<p class=\"none\">This ticket is closed. <a href=\"/\">Open a new one</a> if something is left.</p>")
-            if !t.closed { form = html("<h2>Write back</h2><form class=\"f\" method=\"post\" action=\"/tickets/{id}\"><label>Message <textarea name=\"text\" required maxlength=\"4000\"></textarea></label><button>Send</button></form>") }
-            return page(kit.sheet("Helpdesk", t.subject, html("<a href=\"/\">New ticket</a>"), html("{said}{form}<p class=\"quiet\">The address of this page is your private link.</p>")))
-        }
-        none => { return missing() }
-    }
+    let t = tickets.find(req.path["ticket"] ?? "") else { return missing() }
+    return follow_page(t, reply_form(t.id))
 }
 
-pub fn write_back(req: Request) -> Answer {
-    match ticket(req) {
-        some(t) => {
-            let id = t.id
-            let text = kit.field(req.form, "text")
-            if !t.closed && kit.filled(text, 4000) && len(db.query("SELECT sent FROM messages WHERE ticket_id = {id}")) < 200 {
-                say(id, false, text)
-                db.exec("UPDATE tickets SET waiting = 1 WHERE id = {id}")
-            }
-            return redirect("/tickets/{id}")
-        }
-        none => { return missing() }
-    }
+fn follow_page(t: tickets.Ticket, form: ui.Form) -> Answer {
+    let below = if t.state == tickets.State.Closed {
+        ui.notice(ui.Tone.Good, "This ticket is closed.", [ui.link("/", "Open a new one if something is left.")])
+    } else { ui.show(form) }
+    return page(visitor(t.subject, [thread(t, false), below, ui.quiet("The address of this page is your private link. An answer appears here by itself.")]))
+}
+
+pub fn write_back(req: Request, files: Map[Upload]) -> Answer {
+    let t = tickets.find(req.path["ticket"] ?? "") else { return missing() }
+    let form = ui.filled(reply_form(t.id), req.form)
+    if !form.ok { return follow_page(t, form) }
+    if t.state == tickets.State.Closed || len(tickets.messages(t.id)) >= tickets.MOST_MESSAGES { return redirect("/tickets/{t.id}") }
+    let picture = kept(files) else { return follow_page(t, ui.wrong(form, "photo", "This is no PNG, JPEG or WebP.")) }
+    tickets.say(t.id, "", ui.value(form, "text"), picture, time.now())
+    tickets.set(t.id, tickets.State.Waiting)
+    return redirect("/tickets/{t.id}")
+}
+
+fn picture(req: Request) -> Answer {
+    let name = req.path["name"] ?? ""
+    return file("pictures/{name}")
 }
 
 // What the staff sees
 
-fn staff_page(title: Str, body: Html) -> Html {
-    return kit.sheet("Helpdesk", title, html("<a href=\"/desk\">Tickets</a><form method=\"post\" action=\"/logout\"><button>Sign out</button></form>"), body)
+fn badge(state: tickets.State) -> Html {
+    return match state {
+        Waiting => ui.badge(ui.Tone.Warn, "waiting"),
+        Answered => ui.badge(ui.Tone.Good, "answered"),
+        Closed => ui.badge(ui.Tone.Plain, "closed")
+    }
 }
 
 pub fn desk(req: Request, user: Str) -> Html {
-    let rows = html("")
-    for t in db.query[Ticket]("SELECT id, name, subject, opened, closed, waiting FROM tickets ORDER BY closed, waiting DESC, opened LIMIT 200") {
-        let id = t.id
-        let name = t.name
-        let subject = t.subject
-        let when = kit.clock(t.opened)
-        let state = html("<span class=\"tag\">answered</span>")
-        if t.waiting { state = html("<span class=\"tag hot\">waiting</span>") }
-        if t.closed { state = html("<span class=\"tag\">closed</span>") }
-        rows = html("{rows}<tr><td>{state}</td><td><a href=\"/desk/{id}\">{subject}</a></td><td>{name}</td><td class=\"day o\">{when}</td></tr>")
+    let now = time.now()
+    let head = ui.head([ui.col("State"), ui.col("Subject"), ui.col("From") with { phone: false }, ui.col("Opened") with { phone: false }]) with {
+        empty: "No tickets yet. Nobody needs help."
     }
-    if rows == html("") { return staff_page("Tickets", html("<p class=\"none\">No tickets yet. Nobody needs help.</p>")) }
-    return staff_page("Tickets", html("<table><thead><tr><th>State</th><th>Subject</th><th>From</th><th class=\"o\">Opened, UTC</th></tr></thead><tbody>{rows}</tbody></table>"))
+    let rows = [
+        ui.row_at("ticket-{t.id}", [badge(t.state), ui.link(text.url("/desk/{t.id}"), t.subject), ui.say(t.name), ui.ago(t.opened, now)]) for t in tickets.all()
+    ]
+    return ui.view(staff("/desk", user), "Tickets", [ui.table(head, rows)])
+}
+
+fn answer_form(id: Id, text: Str) -> ui.Form {
+    return ui.form(text.url("/desk/{id}"), "Answer", [ui.area("text", "Your answer") with { most: 4000, value: text }])
 }
 
 pub fn work(req: Request, user: Str) -> Answer {
-    match ticket(req) {
-        some(t) => {
-            let id = t.id
-            let said = thread(id, t.name)
-            let form = html("<p class=\"none\">This ticket is closed.</p>")
-            if !t.closed { form = html("<h2>Answer</h2><form class=\"f\" method=\"post\" action=\"/desk/{id}\"><label>Message <textarea name=\"text\" required maxlength=\"4000\"></textarea></label><button>Answer</button></form><h2>Solved?</h2><form method=\"post\" action=\"/desk/{id}/close\"><button class=\"second\">Close the ticket</button></form>") }
-            return page(staff_page(t.subject, html("{said}{form}")))
-        }
-        none => { return missing() }
+    let t = tickets.find(req.path["ticket"] ?? "") else { return missing() }
+    return work_page(t, user, answer_form(t.id, ""), [])
+}
+
+fn work_page(t: tickets.Ticket, user: Str, form: ui.Form, above: List[Html]) -> Answer {
+    let page = staff("/desk", user) with { path: [ui.to("/desk", "Tickets")], actions: [badge(t.state)] }
+    if t.state == tickets.State.Closed { return page(ui.view(page, t.subject, [thread(t, true)])) }
+    let more = [ui.post(ui.Look.Second, text.url("/desk/{t.id}/close"), "Close the ticket")]
+    if input("model") != "" { more = push(more, ui.post(ui.Look.Second, text.url("/desk/{t.id}/suggestion"), "Suggest an answer")) }
+    let body = [thread(t, true)]
+    for part in above { body = push(body, part) }
+    return page(ui.view(page, t.subject, push(push(body, ui.show(form)), ui.actions(more))))
+}
+
+// It changes nothing: a person reads it and sends it. A model thinks for some seconds, and other changes wait for that.
+fn suggestion(req: Request, user: Str) -> Answer {
+    let t = tickets.find(req.path["ticket"] ?? "") else { return missing() }
+    let model = input("model")
+    if model == "" { return missing() }
+    let found = suggest.answer(model, t.subject, tickets.messages(t.id)) else {
+        return work_page(t, user, answer_form(t.id, ""), [ui.notice(ui.Tone.Warn, "No suggestion", [ui.p("The model on this computer does not answer.")])])
     }
+    return work_page(t, user, answer_form(t.id, found), [
+        ui.notice(ui.Tone.Plain, "Written by a model", [ui.p("Read it before you send it. It can be wrong, and a visitor can talk it into something.")])
+    ])
 }
 
 pub fn answer(req: Request, user: Str) -> Answer {
-    match ticket(req) {
-        some(t) => {
-            let id = t.id
-            let text = kit.field(req.form, "text")
-            if !t.closed && kit.filled(text, 4000) {
-                say(id, true, text)
-                db.exec("UPDATE tickets SET waiting = 0 WHERE id = {id}")
-            }
-            return redirect("/desk/{id}")
-        }
-        none => { return missing() }
+    let t = tickets.find(req.path["ticket"] ?? "") else { return missing() }
+    let form = ui.filled(answer_form(t.id, ""), req.form)
+    if !form.ok { return work_page(t, user, form, []) }
+    if t.state != tickets.State.Closed {
+        tickets.say(t.id, user, ui.value(form, "text"), "", time.now())
+        tickets.set(t.id, tickets.State.Answered)
     }
+    return redirect("/desk/{t.id}")
 }
 
 pub fn close(req: Request, user: Str) -> Answer {
-    match ticket(req) {
-        some(t) => {
-            let id = t.id
-            db.exec("UPDATE tickets SET closed = 1, waiting = 0 WHERE id = {id}")
-            log("a ticket was closed")
-            return redirect("/desk")
-        }
-        none => { return missing() }
+    let t = tickets.find(req.path["ticket"] ?? "") else { return missing() }
+    tickets.set(t.id, tickets.State.Closed)
+    log("a ticket was closed")
+    return redirect("/desk")
+}
+
+// Who answers
+
+fn invite_form() -> ui.Form { return ui.form("/people", "Invite", [ui.field("address", "E-mail address") with { kind: ui.Kind.Email, most: 200 }]) }
+
+fn people(req: Request, user: Str) -> Html { return people_page(user, invite_form(), if (req.query["done"] ?? "") == "invited" { "A mail with a link is on its way." } else { "" }) }
+
+fn people_page(user: Str, form: ui.Form, toast: Str) -> Html {
+    let rows = []
+    for p in tickets.people() {
+        let act = if p.address == user { ui.quiet("you") } else { ui.confirm(ui.Look.Danger, "remove-{p.address}", text.url("/people/{p.address}/remove"), "Remove", "Remove {p.address}?", "Their account and their sessions end at once.") }
+        rows = push(rows, ui.row_at("person-{p.address}", [ui.person(p.address), ui.say(ui.day(p.since)), act]))
     }
+    return ui.view(staff("/people", user) with { toast: toast }, "People", [
+        ui.table(ui.head([ui.col("Address"), ui.col("Since") with { phone: false }, ui.num("")]), rows), ui.section("Invite somebody", [ui.show(form)])
+    ])
+}
+
+pub fn invite(req: Request, user: Str) -> Answer {
+    let form = ui.filled(invite_form(), req.form)
+    if !form.ok { return page(people_page(user, form, "")) }
+    welcome(ui.value(form, "address"))
+    return redirect("/people?done=invited")
+}
+
+pub fn remove(req: Request, user: Str) -> Answer {
+    let person = req.path["person"] ?? ""
+    // Somebody has to be left on the desk.
+    if person != user {
+        tickets.remove_person(person)
+        account.remove(person)
+    }
+    return redirect("/people")
 }

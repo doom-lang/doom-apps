@@ -1,0 +1,102 @@
+// Numbers, dates and names as people read them. All of it is plain text, and every moment is in UTC.
+module ui_text
+
+// The smallest Int has no opposite, so it is written as it is.
+const SMALLEST = -9223372036854775807
+
+// 1234567 as 1,234,567. Tables are full of these, so the usual sizes take the short way.
+pub fn count(n: Int) -> Str {
+    if n < 0 {
+        if n < SMALLEST { return str(n) }
+        let whole = count(-n)
+        return "-{whole}"
+    }
+    if n < 1000 { return "{n}" }
+    let front = if n < 1000000 { str(n / 1000) } else { count(n / 1000) }
+    let rest = n % 1000
+    if rest > 99 { return "{front},{rest}" }
+    return if rest > 9 { "{front},0{rest}" } else { "{front},00{rest}" }
+}
+
+// 123450 with "€" as €1,234.50.
+pub fn money(cents: Int, sign: Str) -> Str {
+    if cents < 0 {
+        if cents < SMALLEST { return "{cents} / 100 {sign}" }
+        let amount = money(-cents, sign)
+        return "-{amount}"
+    }
+    let whole = if cents < 100000 { str(cents / 100) } else { count(cents / 100) }
+    let part = cents % 100
+    return if part > 9 { "{sign}{whole}.{part}" } else { "{sign}{whole}.0{part}" }
+}
+
+// 1234567 as 1.2M, for places with little room. It rounds down.
+pub fn short(n: Int) -> Str {
+    if n < 10000 && n > -10000 { return count(n) }
+    let size = 1000
+    let unit = "K"
+    for next in ["M", "B", "T"] {
+        if n / size < 1000 && n / size >= -1000 { break }
+        size = size * 1000
+        unit = next
+    }
+    let whole = count(n / size)
+    let tenth = n % size * 10 / size
+    return if tenth == 0 || n < 0 || n / size >= 100 { "{whole}{unit}" } else { "{whole}.{tenth}{unit}" }
+}
+
+// How the names of the months and the time that has passed are written. `#1` stands for the number.
+pub struct Names {
+    months: Str, now: Str, minute: Str, minutes: Str, hour: Str, hours: Str, day: Str, days: Str
+}
+
+// Whether these milliseconds are a moment in the years 1 to 9999. Others are shown as a dash.
+fn known(ms: Int) -> Bool { return ms >= -62135596800000 && ms < 253402300800000 }
+
+// 30 Dec 2026
+pub fn day(names: Names, ms: Int) -> Str {
+    if !known(ms) { return "—" }
+    let at = time.parts(ms)
+    let months = text.split(names.months, " ")
+    // Twelve names, or the number of the month.
+    if len(months) != 12 { return time.day(ms) }
+    let month = months[at.month - 1]
+    return "{at.day} {month} {at.year}"
+}
+
+// 2026-12-30, as a date field of a form wants it
+pub fn iso_day(ms: Int) -> Str { return if known(ms) { time.day(ms) } else { "" } }
+
+// One moment for people and for programs: 30 Dec 2026, 14:05 UTC and 2026-12-30T14:05:00Z.
+pub struct Moment { shown: Str, exact: Str }
+
+pub fn moment(names: Names, ms: Int) -> Moment {
+    if !known(ms) { return Moment { shown: "—", exact: "" } }
+    let day = day(names, ms)
+    let clock = time.format(ms, "hh:mm")
+    return Moment { shown: "{day}, {clock} UTC", exact: time.text(ms) }
+}
+
+// The beginning of a day written as 2026-12-30, or none if there is no such day.
+pub fn read_day(s: Str) -> Option[Int] { return if len(s) == 10 { time.parse(s) } else { none } }
+
+// How long ago something was, such as 5 minutes ago. After a month it is the day.
+pub fn ago(names: Names, ms: Int, now: Int) -> Str {
+    if !known(ms) || !known(now) { return "—" }
+    let minutes = (now - ms) / 60000
+    if minutes < 1 { return names.now }
+    if minutes < 60 { return many(minutes, names.minute, names.minutes) }
+    if minutes < 1440 { return many(minutes / 60, names.hour, names.hours) }
+    return if minutes < 43200 { many(minutes / 1440, names.day, names.days) } else { day(names, ms) }
+}
+
+fn many(n: Int, one: Str, more: Str) -> Str { return if n == 1 { one } else { text.replace(more, "#1", str(n)) } }
+
+// The first letters of the first and the last word: AL for Ann Lee.
+pub fn initials(name: Str) -> Str {
+    let words = [word for word in text.split(text.trim(name), " ") if word != ""]
+    if len(words) == 0 { return "?" }
+    let first = text.slice(words[0], 0, 1)
+    let last = if len(words) > 1 { text.slice(words[len(words) - 1], 0, 1) } else { "" }
+    return text.upper("{first}{last}")
+}
