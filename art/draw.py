@@ -91,7 +91,7 @@ def chip(x, y, s, w=78, solid=True):
     paint = f'fill="url(#flat)"' if solid else f'fill="{NIGHT}" stroke="{FERN}" stroke-width="1.5"'
     return f'<rect x="{x}" y="{y}" width="{w}" height="26" {paint}/>' + text(x + w / 2, y + 17.5, s, 13, NIGHT if solid else LIME, 700, "middle", MONO)
 
-STOPS = {"403", "404", "303"}    # besides the codes of Doom
+STOPS = {"401", "403", "404", "303"}    # besides the codes of Doom
 
 def flow(app, title, sub, steps, ends):
     """A request or a file on its way through an app. On the left what the program does, on the right where Doom steps in."""
@@ -118,55 +118,57 @@ def flow(app, title, sub, steps, ends):
 
 def ledger():
     flow("ledger", "One request through Ledger", "Somebody adds a line to an invoice.", [
-        ("A form arrives", 'route POST "/invoices/{invoice}/lines" login => add_line', "403", "Sent by another web site: refused,", "before any code of the app runs."),
-        ("Who sends it?", 'login "/login" => account, sign_in', "303", "The runtime keeps the sessions. Without", "a good one the way leads to the log-in."),
-        ("Which invoice?", 'id.parse(kit.field(req.path, "invoice"))', "B042", "An Id is random. An app that numbers", "its invoices 1, 2, 3 does not compile."),
-        ("Is it theirs?", "WHERE id = {id} AND owner = {user} AND paid = 0", "B035", "The owner has to be named. Without it", "there is no program."),
-        ("The line is stored", "VALUES ({line}, {user}, {id}, {what}, {amount}, {cents})", "bound", "Every {hole} goes along as a value.", "SQL in it stays text."),
-        ("What does it come to?", "money.show(money.line(l.amount, l.cents))", "R042", "The contract of money: a count from 1 to", "10,000 and no negative price."),
-        ("The invoice is shown", '<td>{what}</td><td class=\\"n\\">{amount}</td>', "escaped", "A script in a line stays text, and scripts", "are off for the whole page."),
+        ("A form arrives", 'route POST "/invoices/{invoice}/lines" login live => add_line', "403", "Sent by another web site: refused,", "before any code of the app runs."),
+        ("Who sends it?", 'login "/login" accounts second_factor => frame', "303", "Doom keeps passwords, codes and sessions.", "Without a good one it is the log-in."),
+        ("Which invoice?", 'let id = id.parse(req.path["invoice"] ?? "")', "B042", "An Id is random. An app that numbers", "its invoices 1, 2, 3 does not compile."),
+        ("Is it theirs?", "WHERE id = {id} AND owner = {owner} AND paid IS NULL", "B035", "The owner has to be named. Without it", "there is no program."),
+        ("Is it a sensible line?", "keeps cents >= 0 && cents <= 1000000", "R043", "A line with a negative price cannot exist,", "not even for a moment."),
+        ("The line is stored", "VALUES ({id}, {owner}, {invoice}, {line.what}, {line.count}, {line.cents})", "bound", "Every {hole} goes along as a value.", "SQL in it stays text."),
+        ("The page changes in place", "ui.say(line.what)", "escaped", "A script in a line stays text. The only one", "that runs is that of Doom, by its digest."),
     ], [("Ann gets her invoice", "with the new line on it"), ("Bob gets 404", "the same as for an invoice that does not exist")])
 
 def helpdesk():
     flow("helpdesk", "One ticket through Helpdesk", "A visitor without an account writes, and the staff answers.", [
-        ("The app starts", 'let hash = password.hash(secret("STAFF_PASSWORD"))', "B030", "On a page or in a table it does not", "compile. A log would show [REDACTED]."),
-        ("A visitor writes", 'route POST "/tickets" public => open_ticket', "403", "Sent by another web site: refused. More", "than a million characters: 413."),
+        ("Somebody is invited", "account.invite(address)", "B031", "Only the staff and the operator name an", "address. A visitor cannot make it send mail."),
+        ("A visitor writes", 'route POST "/tickets" public upload => open_ticket', "403", "Sent by another web site: refused. More", "than 16 MiB: 413."),
+        ("With a picture", 'upload.save(photo, "pictures/{id}.{kind}")', "R021", "The first bytes say what it is. A page that", "calls itself cat.png is not stored."),
         ("The ticket gets its key", "let id = id.new()", "B042", "122 random bits. With numbered tickets", "anybody could count through them."),
-        ("It is stored", "VALUES ({id}, {name}, {subject}, {now}, 0, 1)", "bound", "Every {hole} goes along as a value.", "SQL in it stays text."),
-        ("The private link opens it", 'match id.parse(kit.field(req.path, "ticket")) {', "404", "What is no Id never reaches the database.", "A guessed one finds nothing."),
-        ("It is shown", '<b>{name}</b> <span class=\\"quiet\\">{when} UTC</span>', "escaped", "A script in a ticket stays text, for the", "staff as well."),
-        ("The staff answers", 'route POST "/desk/{ticket}" login shared => answer', "B035", "Everyone on the desk sees every ticket.", "The route has to say so: shared."),
-    ], [("The visitor", "reads the answer at the private link, without an account"), ("Everybody else", "finds no list, no next number and no way in")])
+        ("The private link opens it", "let id = id.parse(id) else { return none }", "404", "What is no Id never reaches the database.", "A guessed one finds nothing."),
+        ("It is shown", "let body = ui.typed(m.text)", "escaped", "A script in a ticket stays text, for the", "staff as well."),
+        ("A model may suggest an answer", "personal.share(", "B045", "Off unless you start it. The source has to", "say that texts go there, and it sends nothing."),
+        ("The staff answers", 'route POST "/desk/{ticket}" login shared live => answer', "B035", "Everyone on the desk sees every ticket.", "The route has to say so: shared."),
+    ], [("The visitor", "sees the answer appear at the private link"), ("Everybody else", "finds no list, no next number and no way in")])
 
 def watchtower():
     flow("watchtower", "One log through Watchtower", "Every line of a log was written by a stranger, also by those who attack.", [
-        ("You name a log", 'fs.read("logs/{file}")', "R021", "A name such as ../../private.txt leads", "out of the folder. The program stops."),
-        ("A line is read", "match read(line) {", "B040", "It may be nonsense, so read gives an", "Option. Forgetting that does not compile."),
-        ("Signs of an attack are counted", "for sign in signs.found(hit.page) {", "B010", "This module asked for nothing, so it can", "only calculate."),
-        ("The log is long", "fuel = 200000000", "R010", "Every step costs fuel. A log that is made", "to keep it busy forever stops it instead."),
-        ("The report is made", '<td class=\\"any\\">{example}</td>', "escaped", "The script of an attacker is text in the", "report, also when you open it as a file."),
-        ("The report is written", 'needs fs.read("logs/"), fs.write("out/")', "B011", "Only into out/. Any other folder does", "not compile."),
-    ], [("report.html and report.json", "who attacked, how, how often, and an example"), ("Nothing else", "the program has no network to send your log to")])
+        ("Every ten seconds a job looks", 'every "10s" => watch', "R010", "It has a budget of steps. A log that is made", "to keep it busy forever stops it instead."),
+        ("It goes on where it was", 'fs.lines("logs/{file}", from)', "R021", "A name such as ../../private.txt leads", "out of the folder. The job stops."),
+        ("A line is read", "match lines.read(line) {", "B040", "It may be nonsense, so read gives an", "Option. Forgetting that does not compile."),
+        ("Signs of an attack are counted", "let found = signs.found(hit.page)", "B010", "This module asked for nothing, so it can", "only calculate."),
+        ("People see it", "ui.code(e.page)", "escaped", "The script of an attacker is text on the", "page, and for programs and agents too."),
+        ("Agents ask", "tool find_suspects guard(client) shared reads => find_suspects", "401", "Only with a token. And reads is a promise", "that the compiler holds the tool to."),
+        ("The log stays here", '"fs.read" = ["logs/"]', "B011", "No network, and no right to write a file.", "It cannot send your log or change it."),
+    ], [("People", "charts and a list, which changes by itself"), ("Programs", "a JSON API with an OpenAPI description"), ("Agents", "three tools, over MCP")])
 
 def pulse():
-    flow("pulse", "One run of Pulse", "After a deployment: do the sites answer, and do they say what they should?", [
-        ("You may name one site", 'let wanted = input("site")', "B031", "Text from outside. It can pick a name", "from the list, and never a server."),
+    flow("pulse", "One run of Pulse", "After a deployment: do the sites answer, do they say what they should, and as fast as usual?", [
+        ("You may name one site", 'let wanted = text.lower(input("site"))', "B031", "Text from outside. It can pick a name", "from the list, and never a server."),
         ("The site is asked", 'http.try_get("https://github.com/about")', "B020", "The address stands in the source, as", "text that nobody can put together."),
-        ("Is it on the list?", 'needs net("https://github.com")', "B011", "A server that needs and the Doomfile do", "not name cannot be reached."),
-        ("Where does the name lead?", "match fetch(site) {", "R020", "Into your own network: refused, also", "if the name led elsewhere before."),
-        ("Did it answer?", 'none => print("DOWN  {site}\\tno answer")', "B001", "A match without the case none does not", "compile, so a dead site is never forgotten."),
-        ("How many were wrong?", "requires down == 0", "R042", "A contract. One site down, and the", "program ends with exit code 3."),
+        ("Is it on the list?", 'needs db, net("https://github.com")', "B011", "A server that needs and the Doomfile do", "not name cannot be reached."),
+        ("Where does the name lead?", "let answer = fetch(site) else", "R020", "Into your own network: refused, also", "if the name led elsewhere before."),
+        ("Is it slower than usual?", "ensures list.contains(took, result)", "R043", "A contract: what is usual is a time that", "was really measured."),
+        ("How many were wrong?", "requires down == 0", "R042", "Another one. One site down, and the", "program ends with exit code 3."),
     ], [("Exit code 0", "all up, and the deployment goes on"), ("Exit code 3", "one is down or wrong, and the build stops")])
 
 def skies():
     flow("skies", "One question to Skies", "Two kinds of strangers send text: the visitor, and the servers that know the weather.", [
-        ("A visitor types a city", 'match req.query["city"] {', "B040", "Perhaps nothing was typed, so this is an", "Option and not yet a text."),
-        ("The city goes into an address", "api.open-meteo.com/v1/search?name={city}&count=1", "encoded", "& and # in the name stay part of the name.", "Nobody adds a parameter."),
+        ("A visitor types a city", 'let city = ui.value(form, "city")', "none", "Too long, or units that nobody offered:", "the form says what is wrong."),
+        ("The city goes into an address", "api.open-meteo.com/v1/search?name={city}&count=5", "encoded", "& and # in the name stay part of the name.", "Nobody adds a parameter."),
         ("Two servers are asked", 'net("https://geocoding-api.open-meteo.com")', "B011", "Both stand in the Doomfile. Every other", "one does not compile."),
-        ("The answer is read", "json.read[Found](r.body)", "none", "What does not fit is none, and the page", "says so. The app goes on."),
-        ("The weather is shown", '<td class=\\"day\\">{day}</td>', "escaped", "What the server sent is text from outside,", "like everything a visitor types."),
+        ("The answer is read", "json.read[Forecast](answer.body)", "none", "What does not fit is none, and the page", "says so. The app goes on."),
+        ("The weather is shown", "let says = text_of(sky)", "B001", "A kind of weather without a word and a", "picture does not compile."),
         ("The picture is sent", 'return file("pictures/{name}")', "R021", "Nothing leads out of the folder. A path", "with .. in it already gets a 400."),
-    ], [("The forecast", "the next seven days"), ("No such city", "a page that says so"), ("No answer", "a page that says that, too")])
+    ], [("The forecast", "now, 24 hours and seven days"), ("No such city", "a page that says so"), ("No answer", "a page that says that, too")])
 
 def terminal():
     """Two runs of Pulse, as they were printed. In the second one Pulse expected another word on the page of GitHub."""

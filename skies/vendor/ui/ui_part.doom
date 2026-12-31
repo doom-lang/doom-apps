@@ -19,7 +19,7 @@ fn look_class(l: Look) -> Str {
 // `site` and `form`, and to the functions whose names end in `_in`. `#1` and `#2` stand for numbers.
 pub struct Words {
     skip: Str, menu: Str, sign_out: Str, close: Str, cancel: Str, clear: Str, empty: Str, previous: Str, next: Str, table: Str, other: Str,
-    failed: Str, check: Str, missing: Str, choose: Str, choose_one: Str, long: Str, short: Str, number: Str, email: Str, date: Str,
+    failed: Str, lost: Str, check: Str, missing: Str, choose: Str, choose_one: Str, long: Str, short: Str, number: Str, email: Str, date: Str,
     months: Str, now: Str, minute: Str, minutes: Str, hour: Str, hours: Str, day: Str, days: Str
 }
 
@@ -37,6 +37,7 @@ pub fn words() -> Words {
         table: "Show the numbers",
         other: "Other",
         failed: "That did not work. Please try it again.",
+        lost: "No answer came. It may be done all the same, so please look before you send it again.",
         check: "Please check this:",
         missing: "Please fill in this field.",
         choose: "Please choose",

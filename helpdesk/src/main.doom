@@ -19,7 +19,7 @@ route GET "/desk" login shared live "10s" => desk
 route GET "/desk/{ticket}" login shared live "10s" => work
 route POST "/desk/{ticket}" login shared live => answer
 route POST "/desk/{ticket}/close" login shared live => close
-route POST "/desk/{ticket}/suggestion" login shared live => suggestion
+route POST "/desk/{ticket}/suggestion" login shared aside live => suggestion
 route GET "/people" login shared live => people
 route POST "/people" login shared fresh "5m" live => invite
 route POST "/people/{person}/remove" login shared fresh "5m" live => remove
@@ -37,13 +37,15 @@ migrate "002 people" { db.exec("CREATE TABLE people (address TEXT PRIMARY KEY, s
 // `--input owner=ann@example.com` invites the first person. There is no password to begin with, so nobody can forget to change it.
 pub fn main() {
     let owner = input("owner")
-    if owner != "" { welcome(owner) }
+    if owner != "" && !welcome(owner) { print("{owner} cannot be invited; is this an address?") }
 }
 
-fn welcome(address: Str) {
+// Whether a mail with a link is on its way. Doom does not say whether there is an account already.
+fn welcome(address: Str) -> Bool {
     let address = text.lower(text.trim(address))
+    if !account.invite(address) { return false }
     tickets.add_person(address, time.now())
-    account.invite(address)
+    return true
 }
 
 // Every morning, whoever is on the desk hears how many tickets wait. Doom sends no more than a mailbox can take.
@@ -216,7 +218,8 @@ fn work_page(t: tickets.Ticket, user: Str, form: ui.Form, above: List[Html]) -> 
     return page(ui.view(page, t.subject, push(push(body, ui.show(form)), ui.actions(more))))
 }
 
-// It changes nothing: a person reads it and sends it. A model thinks for some seconds, and other changes wait for that.
+// `aside`, because a model thinks for some seconds, and nobody else has to wait for that. Nothing is changed or sent here: a
+// person reads the answer first.
 fn suggestion(req: Request, user: Str) -> Answer {
     let t = tickets.find(req.path["ticket"] ?? "") else { return missing() }
     let model = input("model")
@@ -267,7 +270,9 @@ fn people_page(user: Str, form: ui.Form, toast: Str) -> Html {
 pub fn invite(req: Request, user: Str) -> Answer {
     let form = ui.filled(invite_form(), req.form)
     if !form.ok { return page(people_page(user, form, "")) }
-    welcome(ui.value(form, "address"))
+    if !welcome(ui.value(form, "address")) {
+        return page(people_page(user, ui.wrong(form, "address", "No link can go to this address now. Is it right?"), ""))
+    }
     return redirect("/people?done=invited")
 }
 

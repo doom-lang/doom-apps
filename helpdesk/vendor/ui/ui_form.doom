@@ -66,7 +66,7 @@ pub struct Form {
 
 pub fn form(url: Str, send: Str, fields: List[Field]) -> Form {
     return Form {
-        id: "form",
+        id: id_of("form", url, send, fields),
         url: url,
         send: send,
         back: "",
@@ -81,9 +81,18 @@ pub fn form(url: Str, send: Str, fields: List[Field]) -> Form {
     }
 }
 
+// Two forms on one page need other ids, or a label of one leads into the other. So the id comes from what the form is about:
+// its address, its button and its hidden fields. It is the same each time, and the author can give another one.
+fn id_of(kind: Str, url: Str, send: Str, fields: List[Field]) -> Str {
+    let about = [url, send]
+    for field in fields { if field.kind == Kind.Hidden { about = push(push(about, field.name), field.value) } }
+    let mark = text.slice(hash(text.join(about, "\n")), 0, 8)
+    return "{kind}-{mark}"
+}
+
 // Fields in one row that ask with GET, for a search or a filter over a table. Nothing has to be filled in.
 pub fn search(url: Str, send: Str, fields: List[Field]) -> Form {
-    return form(url, send, [field with { required: false } for field in fields]) with { id: "search", search: true }
+    return form(url, send, [field with { required: false } for field in fields]) with { id: id_of("search", url, send, fields), search: true }
 }
 
 // The form with what somebody sent, checked against its fields. Fields that it does not have are left out.
@@ -227,11 +236,11 @@ fn shown(field: Field, form: Form) -> Html {
     let about = html("<span class=\"hint\" id=\"{id}-hint\">{field.hint}</span>")
     let wrong = html("<span class=\"error\" id=\"{id}-error\">{error}</span>")
     if field.kind == Kind.Check {
-        let box = box("checkbox", id, id, field, "yes", value != "")
+        let box = box("checkbox", id, some(id), field, "yes", value != "")
         return html("<div class=\"field {half}\"><label class=\"tick\">{box}<span>{field.label}{must}</span></label>{about}{wrong}</div>")
     }
     if field.kind == Kind.Radios {
-        let boxes = [radio(id, i, field, value) for i in list.range(0, len(field.options))]
+        let boxes = [radio(id, option, field, value) for option in field.options]
         return html("""
             <fieldset class="field {half}" id="{id}" tabindex="-1" aria-describedby="{id}-hint {id}-error"><legend>{field.label}{must}</legend>{boxes}{about}{wrong}</fieldset>
             """)
@@ -301,13 +310,13 @@ fn select(id: Str, field: Field, value: Str, bad: Bool, words: ui_part.Words) ->
         """)
 }
 
-fn radio(id: Str, i: Int, field: Field, value: Str) -> Html {
-    let option = field.options[i]
-    let box = box("radio", id, "{id}-{i}", field, option.value, option.value == value)
+// Its value says which one it is. A number would belong to another choice as soon as the list changes.
+fn radio(id: Str, option: Choice, field: Field, value: Str) -> Html {
+    let box = box("radio", id, none, field, option.value, option.value == value)
     return html("<label class=\"tick\">{box}<span>{option.text}</span></label>")
 }
 
-fn box(type: Str, id: Str, own: Str, field: Field, value: Str, on: Bool) -> Html {
+fn box(type: Str, id: Str, own: Option[Str], field: Field, value: Str, on: Bool) -> Html {
     return html("""
         <input id="{own}" type="{type}" name="{field.name}" value="{value}" aria-describedby="{id}-hint {id}-error" required="{field.required}" checked="{on}">
         """)

@@ -28,7 +28,9 @@ struct Reply { choices: List[Choice] }
 pub fn question(model: Str, tokens: Int, task: Str, text: Str) -> Json
     requires tokens > 0 && tokens <= MOST_TOKENS
 {
-    return json(Question { model: model, max_completion_tokens: tokens, messages: messages(task, text) })
+    let question = Question { model: model, max_completion_tokens: tokens, messages: messages(task, text) }
+    // The whole question at once, so that no part of it is forgotten.
+    return personal.refuse(json(question))
 }
 
 /// The question for JSON of a form that `json.schema[T]()` describes. Read the answer with `json.read[T]`.
@@ -36,18 +38,19 @@ pub fn form(model: Str, tokens: Int, task: Str, text: Str, form: Json) -> Json
     requires tokens > 0 && tokens <= MOST_TOKENS
 {
     let named = Named { name: "answer", strict: true, schema: form }
-    return json(FormQuestion {
+    let question = FormQuestion {
         model: model,
         max_completion_tokens: tokens,
         messages: messages(task, text),
         response_format: Format { type: "json_schema", json_schema: named }
-    })
+    }
+    return personal.refuse(json(question))
 }
 
 fn messages(task: Str, text: Str) -> List[Message] {
     return [
-        Message { role: "system", content: personal.refuse(task) },
-        Message { role: "user", content: personal.refuse(text) }
+        Message { role: "system", content: task },
+        Message { role: "user", content: text }
     ]
 }
 

@@ -13,23 +13,23 @@ mail = ["smtp.example.com"]
 net = ["http://127.0.0.1:11434"]
 log = true
 
-[dependencies.chat]
-path = "vendor/chat"
-
-[dependencies.chat.sha256]
-chat = "195b1020202a467ecddc312cb29f5eec51b5ca6b827af7c6edb68be77c0f617f"
-
-[dependencies.chat.grants]        # what it may do at most
-
 [dependencies.ui]
 path = "vendor/ui"
 
 [dependencies.ui.sha256]
-ui = "8f1af6993c403edacda544f0589f6d692c585076d52bda078a18d9e455161589"
+ui = "ebbf064d425c110cf92afd8985f6ee7137914babd44c24643f600205eff08536"
 ui_chart = "2ba6e8a10ac4b92746680908ce704a5931220b0ad7b51e2745607a4653951d1f"
-ui_form = "963e672ed4d6e69dd5c7713c48dc63c055f7608638e145828f20d64d40343063"
-ui_part = "024d2d2c14fe901be66aaebd5bb499fc14eebfc65de50d30bf2c7f4eaec66e96"
+ui_form = "08bf6f7c689569f141090b163d5ea2dcd7dff3d212679d3eac16a6dc873e85bf"
+ui_part = "804e04f9c46bdbf689fe28d30f57fd1299c2894d57490aa7e0dce2e20da0bef5"
 ui_style = "fa7bbb6ef681bd21443605cb968ac6f5a6a125bc5a3e50489fa4b527e4b97a01"
 ui_text = "52d840f379e038792de23d230d966fbd8d62f3030e1261c363efe7c13b05dc75"
 
 [dependencies.ui.grants]        # what it may do at most
+
+[dependencies.chat]
+path = "vendor/chat"
+
+[dependencies.chat.sha256]
+chat = "dc14b8cb4df149231a14ffb0e97a14293096eeb6da0cd6ab99f1422e01b76195"
+
+[dependencies.chat.grants]        # what it may do at most

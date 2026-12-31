@@ -69,7 +69,7 @@ pub fn view(site: Site, title: Str, body: List[Html]) -> Html {
     let toast = if site.toast == "" { html("") } else { html("<span class=\"toast\">{site.toast}</span>") }
     let foot = if len(site.foot) > 0 { html("<footer id=\"foot\" class=\"row\">{site.foot}</footer>") } else { html("") }
     return html("""
-        {begin}{bar}<main id="main" class="stack" tabindex="-1">{path}<div class="title row"><h1>{title}</h1>{actions}</div>{lead}{body}</main>{foot}<output id="toast" data-once="{site.once}">{toast}</output><p id="live-failed" hidden>{site.words.failed}</p></body></html>
+        {begin}{bar}<main id="main" class="stack" tabindex="-1">{path}<div class="title row"><h1>{title}</h1>{actions}</div>{lead}{body}</main>{foot}<output id="toast" data-once="{site.once}">{toast}</output><p id="live-failed" hidden>{site.words.failed}</p><p id="live-lost" hidden>{site.words.lost}</p></body></html>
         """)
 }
 
@@ -78,7 +78,7 @@ pub fn door(site: Site, title: Str, form: Html) -> Html {
     let begin = begin(site, title, "door")
     let foot = if len(site.foot) > 0 { html("<footer id=\"foot\" class=\"row\">{site.foot}</footer>") } else { html("") }
     return html("""
-        {begin}<main id="main" class="stack"><a class="name" href="{site.home}">{site.name}</a><h1>{title}</h1><div class="card stack">{form}</div></main>{foot}<p id="live-failed" hidden>{site.words.failed}</p></body></html>
+        {begin}<main id="main" class="stack"><a class="name" href="{site.home}">{site.name}</a><h1>{title}</h1><div class="card stack">{form}</div></main>{foot}<p id="live-failed" hidden>{site.words.failed}</p><p id="live-lost" hidden>{site.words.lost}</p></body></html>
         """)
 }
 
