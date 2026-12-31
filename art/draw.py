@@ -123,19 +123,19 @@ def ledger():
         ("Which invoice?", 'let id = id.parse(req.path["invoice"] ?? "")', "B042", "An Id is random. An app that numbers", "its invoices 1, 2, 3 does not compile."),
         ("Is it theirs?", "WHERE id = {id} AND owner = {owner} AND paid IS NULL", "B035", "The owner has to be named. Without it", "there is no program."),
         ("Is it a sensible line?", "keeps cents >= 0 && cents <= 1000000", "R043", "A line with a negative price cannot exist,", "not even for a moment."),
-        ("The line is stored", "VALUES ({id}, {owner}, {invoice}, {line.what}, {line.count}, {line.cents})", "bound", "Every {hole} goes along as a value.", "SQL in it stays text."),
-        ("The page changes in place", "ui.say(line.what)", "escaped", "A script in a line stays text. The only one", "that runs is that of Doom, by its digest."),
+        ("The line is stored", "VALUES ({id}, {owner}, {invoice}, {line.what}, {line.count},", "bound", "Every {hole} goes along as a value.", "SQL in it stays text."),
+        ("The page changes in place", '{line.what}<small class=\\"per quiet\\">{count} × {each}</small>', "escaped", "A script in a line stays text. The only one", "that runs is that of Doom, by its digest."),
     ], [("Ann gets her invoice", "with the new line on it"), ("Bob gets 404", "the same as for an invoice that does not exist")])
 
 def helpdesk():
     flow("helpdesk", "One ticket through Helpdesk", "A visitor without an account writes, and the staff answers.", [
         ("Somebody is invited", "account.invite(address)", "B031", "Only the staff and the operator name an", "address. A visitor cannot make it send mail."),
         ("A visitor writes", 'route POST "/tickets" public upload => open_ticket', "403", "Sent by another web site: refused. More", "than 16 MiB: 413."),
-        ("With a picture", 'upload.save(photo, "pictures/{id}.{kind}")', "R021", "The first bytes say what it is. A page that", "calls itself cat.png is not stored."),
+        ("With a picture", 'upload.save(photo, "pictures/{id}.{kind}")', "none", "The first bytes say what it is. A page that", "calls itself cat.png is not stored."),
         ("The ticket gets its key", "let id = id.new()", "B042", "122 random bits. With numbered tickets", "anybody could count through them."),
         ("The private link opens it", "let id = id.parse(id) else { return none }", "404", "What is no Id never reaches the database.", "A guessed one finds nothing."),
         ("It is shown", "let body = ui.typed(m.text)", "escaped", "A script in a ticket stays text, for the", "staff as well."),
-        ("A model may suggest an answer", "personal.share(", "B045", "Off unless you start it. The source has to", "say that texts go there, and it sends nothing."),
+        ("A model may suggest an answer", "question(model, 400, TASK, personal.share(", "B045", "Only if you start it with one. The source has", "to say that texts go there. People send."),
         ("The staff answers", 'route POST "/desk/{ticket}" login shared live => answer', "B035", "Everyone on the desk sees every ticket.", "The route has to say so: shared."),
     ], [("The visitor", "sees the answer appear at the private link"), ("Everybody else", "finds no list, no next number and no way in")])
 
@@ -151,7 +151,7 @@ def watchtower():
     ], [("People", "charts and a list, which changes by itself"), ("Programs", "a JSON API with an OpenAPI description"), ("Agents", "three tools, over MCP")])
 
 def pulse():
-    flow("pulse", "One run of Pulse", "After a deployment: do the sites answer, do they say what they should, and as fast as usual?", [
+    flow("pulse", "One run of Pulse", "Do the sites answer, as they should and as fast as usual?", [
         ("You may name one site", 'let wanted = text.lower(input("site"))', "B031", "Text from outside. It can pick a name", "from the list, and never a server."),
         ("The site is asked", 'http.try_get("https://github.com/about")', "B020", "The address stands in the source, as", "text that nobody can put together."),
         ("Is it on the list?", 'needs db, net("https://github.com")', "B011", "A server that needs and the Doomfile do", "not name cannot be reached."),
@@ -166,15 +166,16 @@ def skies():
         ("The city goes into an address", "api.open-meteo.com/v1/search?name={city}&count=5", "encoded", "& and # in the name stay part of the name.", "Nobody adds a parameter."),
         ("Two servers are asked", 'net("https://geocoding-api.open-meteo.com")', "B011", "Both stand in the Doomfile. Every other", "one does not compile."),
         ("The answer is read", "json.read[Forecast](answer.body)", "none", "What does not fit is none, and the page", "says so. The app goes on."),
-        ("The weather is shown", "let says = text_of(sky)", "B001", "A kind of weather without a word and a", "picture does not compile."),
+        ("The weather is shown", "let says = text_of(sky)", "B040", "A kind of weather without a word and a", "picture does not compile."),
         ("The picture is sent", 'return file("pictures/{name}")', "R021", "Nothing leads out of the folder. A path", "with .. in it already gets a 400."),
     ], [("The forecast", "now, 24 hours and seven days"), ("No such city", "a page that says so"), ("No answer", "a page that says that, too")])
 
 def terminal():
     """Two runs of Pulse, as they were printed. In the second one Pulse expected another word on the page of GitHub."""
     good, bad = LIME, "#ffb59e"
-    lines = [[("$ ", LIME), ("doom run pulse.doomed", TEXT)], [("up    ", good), ("github    268 ms", TEXT)], [("up    ", good), ("rust      38 ms", TEXT)], [("up    ", good), ("portfolio 171 ms", TEXT)], [("all up", "url(#flat)")], [],
-             [("$ ", LIME), ("doom run pulse.doomed", TEXT)], [("WRONG ", bad), ("github    status 200, or not the page we know", TEXT)], [("up    ", good), ("rust      38 ms", TEXT)], [("up    ", good), ("portfolio 228 ms", TEXT)],
+    ran, up = [("$ ", LIME), ("doom run pulse.doomed --db pulse.db", TEXT)], lambda says: [("up     ", good), (says, TEXT)]
+    lines = [ran, up("github      234 ms"), up("rust        47 ms"), up("portfolio   203 ms"), [("all up", "url(#flat)")], [],
+             ran, [("WRONG  ", bad), ("github      not the page we know", TEXT)], up("rust        45 ms"), up("portfolio   175 ms"),
              [("DOOMED[R042]", bad), (": a function was called in a way that its contract forbids (execution stopped, fail-closed)", TEXT)], [],
              [("$ ", LIME), ("echo $?", TEXT)], [("3", TEXT)]]
     w, h = 1080, 72 + 26 * len(lines) + 14
@@ -186,7 +187,7 @@ def terminal():
 
 def overview():
     """What each app may touch. Read from the Doomfiles."""
-    columns = [("port", 112), ("database", 104), ("files", 176), ("other servers", 218), ("secrets", 160)]
+    columns = [("port", 84), ("database", 104), ("files", 176), ("other servers", 258), ("secrets", 160)]
     names = ["ledger", "helpdesk", "watchtower", "pulse", "skies"]
     w, h = 1080, 116 + 62 * len(names) + 56
     out = [text(36, 46, "What each app may touch", 21, "#fff", 700), text(36, 70, "Read from the Doomfiles. What is not on the list is out of reach, and no line of code can change that.", 14, QUIET)]
@@ -194,7 +195,7 @@ def overview():
     for name, wide in columns: out.append(text(x, 104, name, 13, QUIET)); x += wide
     for i, name in enumerate(names):
         grants = tomllib.load(open(os.path.join(APPS, name, "Doomfile"), "rb"))["grants"]
-        hosts = [n.removeprefix("https://") for n in grants.get("net", [])]
+        hosts = [n.removeprefix("https://").removeprefix("http://") for n in grants.get("net", [])] + [f"mail: {n}" for n in grants.get("mail", [])]
         cells = [grants.get("http.serve", []), ["its own"] if grants.get("db") else [], [f"reads {f}" for f in grants.get("fs.read", [])] + [f"writes {f}" for f in grants.get("fs.write", [])], hosts, grants.get("secrets", [])]
         y = 116 + i * 62
         out += [box(36, y, 1008, 54, MOSS, HEDGE), text(54, y + 33, name, 16, LIME, 700)]
@@ -205,7 +206,7 @@ def overview():
             top = y + 32 - gap * (len(given) - 1) / 2
             out += [text(x, round(top + gap * j, 1), g, size, TEXT, 600, font=MONO) for j, g in enumerate(given)] or [f'<path d="M{x} {y + 27}h14" stroke="{LEAF}" stroke-width="2"/>']
             x += wide
-    out.append(text(36, h - 26, "Helpdesk may also write to its log. None may start another program. The kit that four of them share may touch nothing.", 14, QUIET))
+    out.append(text(36, h - 26, "Helpdesk and Watchtower may also write to their log. None may start another program. The library for the pages may touch nothing.", 14, QUIET))
     save("overview.svg", w, h, "What each app may touch, from its Doomfile", *out)
 
 def attacks():
@@ -213,23 +214,25 @@ def attacks():
     tree = ast.parse(open(os.path.join(APPS, "attack.py"), encoding="utf-8").read())
     calls = {f.name: sum(isinstance(n, ast.Call) and getattr(n.func, "id", "") == "report" for n in ast.walk(f)) for f in tree.body if isinstance(f, ast.FunctionDef)}
     planted = next(len(n.value.elts) for n in tree.body if isinstance(n, ast.Assign) and n.targets[0].id == "MISTAKES")
-    rows = [("From outside", calls["ledger"] + calls["helpdesk"], "against the running apps", "shown as text, bound as a value, or answered with 303, 403, 404, 413, 421"),
-            ("Planted in the source", planted, "one well-known mistake at a time", "refused by the compiler: B001, B010, B011, B012, B013, B020, B030, B033, B034, B035, B042"),
-            ("Forged", calls["after"], "one word changed in a sealed program", "refused by the judge: J002")]
+    rows = [("Ledger", calls["ledger"], "from outside", "shown as text, bound as a value, or answered with 303, 403, 404"),
+            ("Helpdesk", calls["helpdesk"], "from outside", "shown as text, refused by the form, or answered with 303, 400, 403, 404, 413, 421"),
+            ("Watchtower", calls["watchtower"], "from outside, and by an agent", "shown as text, refused before a tool runs, or answered with 400, 401, 403"),
+            ("Planted in the source", planted, "one mistake at a time", "refused by the compiler: B001 B010 B011 B012 B013 B020 B021 B030 B031 B033 B034 B035 B036 B042 B043 B045"),
+            ("Forged", calls["after"], "one word in a sealed program", "refused by the judge: J002")]
     total = sum(n for _, n, _, _ in rows)
-    w, h, unit = 1080, 392, 40
+    w, h, unit = 1080, 104 + 96 * len(rows) + 8, 40
     out = [text(36, 46, "Who stopped what", 21, "#fff", 700), text(36, 70, "Each blade is an attack of attack.py that got nowhere.", 14, QUIET), text(1044, 60, f"{total} of {total}", 34, "url(#flat)", 900, "end")]
     for i, (name, n, what, how) in enumerate(rows):
-        y = 104 + i * 100
+        y = 104 + i * 96
         out += [text(36, y + 14, name, 16, "#fff", 700), text(36, y + 36, what, 13, QUIET), text(288, y + 27, str(n), 24, LIME, 800, "end")]
         out += [f'<path d="M{312 + j * unit + 8} {y}h{unit - 6}l-9 34h-{unit - 6}z" fill="url(#lime)"/>' for j in range(n)]
         out += [text(312, y + 58, how, 13, TEXT)]
-        if i: out.append(f'<path d="M36 {y - 22}H1044" stroke="{HEDGE}"/>')
+        if i: out.append(f'<path d="M36 {y - 20}H1044" stroke="{HEDGE}"/>')
     save("attacks.svg", w, h, f"{total} of {total} attacks stopped: " + ", ".join(f"{name.lower()} {n}" for name, n, _, _ in rows), *out)
 
 def banner():
     w, h, lean = 1280, 420, 148
-    apps = [("ledger", "invoices for many people"), ("helpdesk", "tickets behind a private link"), ("watchtower", "who attacked your server"), ("pulse", "are the sites up?"), ("skies", "the weather, anywhere")]
+    apps = [("ledger", "invoices for many people"), ("helpdesk", "tickets behind a private link"), ("watchtower", "who attacked your server"), ("pulse", "are the sites up, and fast?"), ("skies", "the weather, anywhere")]
     rows = "".join(text(808, 126 + i * 45, a, 18, "url(#flat)", 700, font=MONO) + text(950, 126 + i * 45, b, 16) for i, (a, b) in enumerate(apps))
     soft = ' filter="url(#bloom)"'
     # Chips of light that the cut throws off. The numbers are fixed, so that the picture is the same every time.

@@ -19,6 +19,9 @@ pub enum Theme { Auto, Light, Dark, Doom }
 // `Own` is the colour that belongs to the theme.
 pub enum Accent { Own, Blue, Teal, Violet, Rust, Rose, Ink }
 
+// The type of headings and large numbers. Every computer has one of each kind, so no page loads a font.
+pub enum Face { Plain, Serif, Mono, Round }
+
 pub enum Layout { Top, Side }
 
 // Pages
@@ -27,7 +30,7 @@ pub enum Layout { Top, Side }
 // which a page has its toast. A live page takes it out again. `description` is what search engines and previews of a link show. `account` is where the name of the person leads.
 pub struct Site {
     name: Str, home: Str, lang: Str, description: Str, head: List[Html],
-    theme: Theme, accent: Accent, layout: Layout, tight: Bool, soft: Bool,
+    theme: Theme, accent: Accent, face: Face, layout: Layout, tight: Bool, soft: Bool,
     nav: List[ui_part.Link], here: Str, user: Str, account: Str, foot: List[Html],
     path: List[ui_part.Link], lead: Str, actions: List[Html], toast: Str, once: Str,
     words: ui_part.Words
@@ -42,6 +45,7 @@ pub fn site(name: Str) -> Site {
         head: [],
         theme: Theme.Auto,
         accent: Accent.Own,
+        face: Face.Plain,
         layout: Layout.Top,
         tight: false,
         soft: false,
@@ -91,6 +95,7 @@ fn begin(site: Site, title: Str, layout: Str) -> Html {
     let style = ui_style.all(ui_style.Used {
         theme: text.lower(Theme.name(site.theme)),
         accent: text.lower(Accent.name(site.accent)),
+        face: text.lower(Face.name(site.face)),
         tight: site.tight,
         soft: site.soft,
         side: layout == "side",
@@ -100,7 +105,7 @@ fn begin(site: Site, title: Str, layout: Str) -> Html {
     let about = if site.description == "" { html("") } else { html("<meta name=\"description\" content=\"{site.description}\">") }
     let whole = if title == site.name { title } else { "{title} | {site.name}" }
     return html("""
-        <!DOCTYPE html><html lang="{site.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{whole}</title>{about}{style}{site.head}</head><body class="{layout}">
+        <!DOCTYPE html><html lang="{site.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{whole}</title>{about}{style}{site.head}</head><body class="ui-{layout}">
         """)
 }
 

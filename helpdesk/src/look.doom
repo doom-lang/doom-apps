@@ -1,0 +1,31 @@
+// The face of Helpdesk: friendly and round, and what people say stands in bubbles.
+module look
+import ui
+
+pub fn site() -> ui.Site {
+    let bubbles = html("""
+        <style>
+        :root{{--ground:light-dark(#f5f3fb,#110f18);--panel:light-dark(#fff,#1a1724);--line:light-dark(#dedaeb,#332d44);--wash:light-dark(#eae6f5,#262133)}}
+        .say{{width:fit-content;max-width:min(40rem,92%);padding:.8rem 1.1rem;background:var(--panel);outline:var(--rule);border-radius:1.1rem 1.1rem 1.1rem .25rem}}
+        .us{{margin-left:auto;border-radius:1.1rem 1.1rem .25rem;background:color-mix(in srgb,var(--a) 13%,var(--panel));outline-color:transparent}}
+        .say img{{display:block;margin-top:.6rem;max-height:20rem}}
+        </style>
+        """)
+    return ui.site("Helpdesk") with { theme: ui.Theme.Auto, accent: ui.Accent.Violet, face: ui.Face.Round, soft: true, head: [bubbles] }
+}
+
+pub fn visitor(title: Str, body: List[Html]) -> Html {
+    return ui.view(site() with { foot: [ui.link("/desk", "For the staff")] }, title, body)
+}
+
+// `waiting` stands beside the word in the navigation.
+pub fn staff(here: Str, user: Str, waiting: Int) -> ui.Site {
+    return site() with {
+        layout: ui.Layout.Side,
+        home: "/desk",
+        here: here,
+        nav: [ui.to("/desk", "Tickets") with { note: if waiting == 0 { "" } else { str(waiting) } }, ui.to("/people", "People")],
+        user: user,
+        account: "/login/account"
+    }
+}

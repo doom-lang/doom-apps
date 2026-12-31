@@ -5,10 +5,10 @@
   <img src="https://img.shields.io/badge/may_touch-two_servers,_pictures/,_port_8083-b4ff00?style=flat-square&labelColor=04140b" alt="May touch two servers, the folder pictures/ and port 8083" />
 </p>
 
-**The weather of the next seven days for any city.** Skies asks one public service where the city is, and a second one for the forecast.
-Both are strangers, like everybody who types a city, and either may be down.
+**The weather now, in the next 24 hours and in the next seven days, for any city.** Skies asks one public service where the city is, and a
+second one for the forecast. Both are strangers, like everybody who types a city, and either may be down.
 
-<img src="../screenshots/skies.png" alt="Seven days of weather for Lisbon" width="100%" />
+<img src="../screenshots/skies.png" alt="Lisbon: the temperature now in front of the colour of the sky, and a curve for the next 24 hours" width="100%" />
 
 ## How it works
 
@@ -18,11 +18,11 @@ Both are strangers, like everybody who types a city, and either may be down.
 
 | The line in the source | In another language | In Doom | Rule |
 | --- | --- | --- | --- |
-| `match req.query["city"] {` | Nothing was typed, and the program works with a text that is not there | An `Option`, and nobody can take it for a text | [B040](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b040) |
-| `api.open-meteo.com/v1/search?name={city}&count=1` | `Lisbon&count=100` adds a parameter of the visitor | Percent-encoded. What is typed stays inside the name | [B020](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b020) |
+| `let city = ui.value(form, "city")` | Nothing was typed, or a novel, and the program works with it | The form checks its own fields, and says beside each what is wrong | [B040](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b040) |
+| `api.open-meteo.com/v1/search?name={city}&count=5` | `Lisbon&count=100` adds a parameter of the visitor | Percent-encoded. What is typed stays inside the name | [B020](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b020) |
 | `net("https://geocoding-api.open-meteo.com")` | A changed address sends the visitors to another server | Two servers. Every other one does not compile | [B011](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b011) |
-| `json.read[Found](r.body)` | A field is missing, and the page is an error | What does not fit is `none`, and the page says so | [B040](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b040) |
-| `return kit.sheet("Skies", title,` | The name of a city comes from a server that you trust, so nobody escapes it | Text from a server is text from outside, and is escaped | [B021](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b021) |
+| `json.read[Forecast](answer.body)` | A field is missing, and the page is an error | What does not fit is `none`, and the page says so | [B040](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b040) |
+| `return match sky { Clear => "Clear",` | A new kind of weather, and the page has a hole | A kind without a word or without a picture does not compile | [B040](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b040) |
 | `return file("pictures/{name}")` | `../Doomfile` | Nothing leads out of the folder, and only pictures and other harmless kinds of file are sent | [R021](https://github.com/AnahatM/doom/blob/main/docs/errors.md#r021) |
 
 ## Try to break it
@@ -41,7 +41,7 @@ $ curl -s http://localhost:8083/pictures/report.html
 Ask for a city that is a script, or for one with a parameter of your own:
 
 ```console
-$ curl -s "http://localhost:8083/?city=%3Cscript%3Esteal()%3C/script%3E" | grep -o 'value="[^"]*"'
+$ curl -s "http://localhost:8083/?city=%3Cscript%3Esteal()%3C/script%3E" | grep -o 'value="&lt[^"]*"'
 value="&lt;script&gt;steal()&lt;/script&gt;"
 $ curl -s "http://localhost:8083/?city=Lisbon%26count%3D100" | grep -o "<h1>.*</h1>"
 <h1>Not found</h1>
@@ -49,11 +49,11 @@ $ curl -s "http://localhost:8083/?city=Lisbon%26count%3D100" | grep -o "<h1>.*</
 
 No city is called `Lisbon&count=100`, and that is what the service was asked for. On Windows, type `curl.exe` instead of `curl`, or use Git Bash.
 
-Now be the careless programmer, and take the forecast from `https://evil.example` in line 43 of `src/main.doom`:
+Now be the careless programmer, and take the forecast from `https://evil.example` in line 38 of `src/weather.doom`:
 
 ```console
 $ doom build
-src/main.doom:43: error[B011]: https://evil.example is not listed in 'needs net(...)'
+src/weather.doom:38: error[B011]: https://evil.example is not listed in 'needs net(...)'; write net("https://evil.example")
 build refused: no artifact was produced
 ```
 
@@ -64,13 +64,17 @@ doom build
 doom run skies.doomed
 ```
 
-Open <http://localhost:8083/>. It needs no key and no account.
+Open <http://localhost:8083/>. It needs no key and no account. There is more than one Springfield, so the page offers the others as well.
 
-<img src="../screenshots/skies-home.png" alt="The first page, which asks for a city" width="100%" />
+<p>
+  <img src="../screenshots/skies-home.png" alt="The first page, which asks for a city" width="49%" />
+  <img src="../screenshots/skies-night.png" alt="Lisbon in dark colours" width="49%" />
+</p>
 
-Pull the plug, and it goes on: the page says that there is no such city, or that the service does not answer.
+It is dark for whoever has a dark computer. Pull the plug, and it goes on: the page says that there is no such city, or that the
+service does not answer.
 
-Test it with `doom test src/main_test.doom`. A test reaches no server, so it works on a train as well.
+Test it with `doom test`. A test reaches no server, so it works on a train as well.
 
 ## Its Doomfile
 
@@ -86,7 +90,7 @@ net = ["https://geocoding-api.open-meteo.com", "https://api.open-meteo.com"]
 | `"http.serve" = ["8083"]` | one port, on this computer only unless you say otherwise |
 | `net` | two servers, only with HTTPS |
 | `"fs.read" = ["pictures/"]` | one folder to read |
-| `[dependencies.kit]` | the look of the pages, pinned by its hash, and with no rights at all |
+| `[dependencies.ui]` | the [library for pages](https://github.com/AnahatM/doom/blob/main/docs/ui.md) that comes with Doom, pinned by its hash, and with no rights at all |
 
 No database, no programs, no secrets. It keeps nothing about its visitors.
 

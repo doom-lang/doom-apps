@@ -5,13 +5,13 @@
 module ui_style
 
 // What a page uses, by the names of the looks. The rest is left out of it.
-pub struct Used { theme: Str, accent: Str, tight: Bool, soft: Bool, side: Bool, door: Bool, toast: Bool }
+pub struct Used { theme: Str, accent: Str, face: Str, tight: Bool, soft: Bool, side: Bool, door: Bool, toast: Bool }
 
 pub fn all(used: Used) -> Html {
     let sides = if used.side { side() } else { html("") }
     let doors = if used.door { door() } else { html("") }
     let toasts = if used.toast { toast() } else { html("") }
-    let all = [colours(), theme(used.theme), accent(used.accent), room(used), base(), frame(), sides, parts(), tables(), forms(), doors, layers(), toasts, media()]
+    let all = [colours(), theme(used.theme), accent(used.accent), face(used.face), room(used), base(), frame(), sides, parts(), tables(), forms(), doors, layers(), toasts, media()]
     return html("{all}")
 }
 
@@ -44,6 +44,19 @@ fn accent(name: Str) -> Html {
     if name == "rust" { return html("<style>:root{{--a:light-dark(#9a4312,#f0a477)}}</style>") }
     if name == "rose" { return html("<style>:root{{--a:light-dark(#a82a5c,#f59bbd)}}</style>") }
     return if name == "ink" { html("<style>:root{{--a:var(--ink)}}</style>") } else { html("") }
+}
+
+fn face(name: Str) -> Html {
+    if name == "serif" {
+        return html("<style>h1,h2,.name,.stat b,figcaption{{font-family:Charter,'Iowan Old Style','Palatino Linotype',Palatino,P052,Georgia,serif}}h1{{font-size:2rem;letter-spacing:-.01em}}</style>")
+    }
+    if name == "mono" {
+        return html("<style>h1,h2,thead th,.name,.stat b,.badge,figcaption{{font-family:ui-monospace,'Cascadia Code','SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace;letter-spacing:-.02em}}h1{{font-size:1.6rem}}</style>")
+    }
+    if name == "round" {
+        return html("<style>h1,h2,.name,.stat b,button,.go,.badge,figcaption{{font-family:ui-rounded,'Hiragino Maru Gothic ProN',Quicksand,Comfortaa,Nunito,'Arial Rounded MT Bold','Trebuchet MS',sans-serif}}</style>")
+    }
+    return html("")
 }
 
 fn room(used: Used) -> Html {
@@ -116,15 +129,15 @@ fn frame() -> Html {
 fn side() -> Html {
     return html("""
         <style>
-        @media(min-width:56rem){{.side{{grid-template:1fr auto/15rem minmax(0,1fr)}}
-        .side #bar{{grid-row:1/3;position:sticky;top:0;height:100vh;flex-direction:column;align-items:stretch;padding:1.25rem 0;border:0;border-right:var(--rule);overflow:auto}}
-        .side .name{{padding:0 1.25rem 1.25rem}}
-        .side #nav{{flex-direction:column;align-items:stretch}}
-        .side #nav>a{{padding:.45rem 1.25rem;border:0}}
-        .side #nav>a:hover{{background:var(--wash)}}
-        .side .who{{margin:auto 0 0;padding:1rem 1.25rem 0;flex-wrap:wrap}}
-        .side :is(#main,#foot){{margin:0;max-width:78rem;padding-inline:2.5rem}}
-        .side #nav>[aria-current=page]{{color:var(--on);background:var(--a)}}}}
+        @media(min-width:56rem){{.ui-side{{grid-template:1fr auto/15rem minmax(0,1fr)}}
+        .ui-side #bar{{grid-row:1/3;position:sticky;top:0;height:100vh;flex-direction:column;align-items:stretch;padding:1.25rem 0;border:0;border-right:var(--rule);overflow:auto}}
+        .ui-side .name{{padding:0 1.25rem 1.25rem}}
+        .ui-side #nav{{flex-direction:column;align-items:stretch}}
+        .ui-side #nav>a{{padding:.45rem 1.25rem;border:0}}
+        .ui-side #nav>a:hover{{background:var(--wash)}}
+        .ui-side .who{{margin:auto 0 0;padding:1rem 1.25rem 0;flex-wrap:wrap}}
+        .ui-side :is(#main,#foot){{margin:0;max-width:78rem;padding-inline:2.5rem}}
+        .ui-side #nav>[aria-current=page]{{color:var(--on);background:var(--a)}}}}
         </style>
         """)
 }
@@ -246,17 +259,17 @@ fn forms() -> Html {
 fn door() -> Html {
     return html("""
         <style>
-        .door{{grid-template:auto auto/1fr;align-content:center}}
-        .door>*{{max-width:28rem!important}}
-        .door h2{{border-top:var(--rule);padding-top:1rem;margin-top:.5rem}}
-        .door br{{display:none}}
-        .door small{{display:block;margin-top:.3rem;font-size:.9rem;color:var(--quiet)}}
-        .door ul{{padding:0;list-style:none}}
-        .door li{{padding:.35rem 0;break-inside:avoid}}
-        .door ul:has(code){{columns:11rem}}
-        .door svg[role=img]{{display:block;width:15rem;max-width:100%;height:auto;stroke:none}}
-        .door form:not(:has(label)) button{{background:var(--panel);border-color:var(--edge);color:var(--ink)}}
-        .door form:not(:has(label)) button:hover{{background:var(--wash)}}
+        .ui-door{{grid-template:auto auto/1fr;align-content:center}}
+        .ui-door>*{{max-width:28rem!important}}
+        .ui-door h2{{border-top:var(--rule);padding-top:1rem;margin-top:.5rem}}
+        .ui-door br{{display:none}}
+        .ui-door small{{display:block;margin-top:.3rem;font-size:.9rem;color:var(--quiet)}}
+        .ui-door ul{{padding:0;list-style:none}}
+        .ui-door li{{padding:.35rem 0;break-inside:avoid}}
+        .ui-door ul:has(code){{columns:11rem}}
+        .ui-door svg[role=img]{{display:block;width:15rem;max-width:100%;height:auto;stroke:none}}
+        .ui-door form:not(:has(label)) button{{background:var(--panel);border-color:var(--edge);color:var(--ink)}}
+        .ui-door form:not(:has(label)) button:hover{{background:var(--wash)}}
         </style>
         """)
 }
@@ -300,7 +313,7 @@ fn media() -> Html {
         <style>
         @media(prefers-reduced-motion:reduce){{button:active{{translate:0}}}}
         @media(forced-colors:active){{:root{{color-scheme:light dark}}[aria-current=page],:checked+label{{outline:2px solid Highlight;outline-offset:-2px}}}}
-        @media print{{:root{{color-scheme:light;--ground:#fff;font-size:10pt}}body{{display:block}}#bar,#foot,.title .row,.pages,.toast,form,button,.go,dialog,.skip{{display:none}}#main{{max-width:none;padding:0}}.wide{{overflow:visible}}.tabs>section{{display:grid}}tr,.card,figure{{break-inside:avoid}}}}
+        @media print{{:root{{color-scheme:light;--ground:#fff!important;--panel:#fff!important;font-size:10pt}}body{{display:block}}#bar,#foot,.crumbs,.title .row,.pages,.toast,form,button,.go,dialog,.skip{{display:none}}#main{{max-width:none;padding:0}}.wide{{overflow:visible}}.tabs>section{{display:grid}}tr,.card,figure{{break-inside:avoid}}}}
         </style>
         """)
 }
@@ -344,7 +357,7 @@ pub fn charts() -> Html {
         .slots>:hover span{{display:block}}
         .curve::before,.curve::after{{content:"";flex:.5}}
         .curve i{{flex:1;min-width:0;position:relative;container-type:size}}
-        .curve i::before{{content:"";position:absolute;left:0;bottom:calc(var(--v)*.1% - 1px);height:2px;border-radius:2px;background:var(--c);transform-origin:0 50%;width:hypot(100cqw,(var(--z) - var(--v))*.1cqh);rotate:atan2((var(--v) - var(--z))*.1cqh,100cqw)}}
+        .curve i::before{{content:"";position:absolute;left:-1px;bottom:calc(var(--v)*.1% - 1px);height:2px;border-radius:2px;background:var(--c);transform-origin:1px 50%;width:calc(hypot(100cqw,(var(--z) - var(--v))*.1cqh) + 2px);rotate:atan2((var(--v) - var(--z))*.1cqh,100cqw)}}
         .area{{opacity:.12}}.curve.area i::before{{content:none}}
         .area i::after{{content:"";position:absolute;inset:0 -.5px;background:var(--c);clip-path:polygon(0 calc(100% - var(--v)*.1%),100% calc(100% - var(--z)*.1%),100% 100%,0 100%)}}
         .names{{display:flex;grid-column:2}}.names>*{{flex:1;min-width:0;display:flex;justify-content:center;white-space:nowrap;font-weight:400}}.far{{visibility:hidden}}.chart{{container-type:inline-size}}@container(min-width:30rem){{.far{{visibility:visible}}.bars th{{min-width:9rem}}}}

@@ -2,6 +2,7 @@
 //
 // The link is the key to a ticket. It holds a random Id with 122 bits, so there is nothing to count through.
 module main
+import look
 import suggest
 import tickets
 import ui
@@ -58,36 +59,10 @@ fn morning() {
     }
 }
 
-// The look
+// Around the forms that Doom makes for the accounts.
+fn frame(title: Str, form: Html) -> Html { return ui.door(look.site() with { home: "/desk" }, title, form) }
 
-fn site() -> ui.Site {
-    let bubbles = html("""
-        <style>
-        .say{{max-width:44rem;padding:.8rem 1.1rem;background:var(--panel);outline:var(--rule);border-radius:var(--r)}}
-        .us{{margin-left:auto;background:color-mix(in srgb,var(--a) 11%,var(--panel))}}
-        .say img{{display:block;margin-top:.6rem;max-height:20rem}}
-        </style>
-        """)
-    return ui.site("Helpdesk") with { theme: ui.Theme.Auto, accent: ui.Accent.Violet, soft: true, head: [bubbles] }
-}
-
-fn visitor(title: Str, body: List[Html]) -> Html {
-    return ui.view(site() with { foot: [ui.link("/desk", "For the staff")] }, title, body)
-}
-
-fn staff(here: Str, user: Str) -> ui.Site {
-    let waiting = tickets.count(tickets.State.Waiting)
-    return site() with {
-        layout: ui.Layout.Side,
-        home: "/desk",
-        here: here,
-        nav: [ui.to("/desk", "Tickets") with { note: if waiting == 0 { "" } else { str(waiting) } }, ui.to("/people", "People")],
-        user: user,
-        account: "/login/account"
-    }
-}
-
-fn frame(title: Str, form: Html) -> Html { return ui.door(site() with { home: "/desk" }, title, form) }
+fn staff(here: Str, user: Str) -> ui.Site { return look.staff(here, user, tickets.count(tickets.State.Waiting)) }
 
 fn thread(t: tickets.Ticket, inside: Bool) -> Html {
     let said = [message(t.name, m, inside) for m in tickets.messages(t.id)]
@@ -122,7 +97,15 @@ fn photo() -> ui.Field {
 fn front(req: Request) -> Html { return front_page(ticket_form()) }
 
 fn front_page(form: ui.Form) -> Html {
-    return visitor("How can we help?", [ui.show(form), ui.quiet("You get a private link. Keep it to read our answer.")])
+    return look.visitor("How can we help?", [
+        ui.split([ui.card("", [ui.show(form)])], [
+            ui.section("What happens then", [
+                ui.p("You get a private link. Keep it: it is the only way to your ticket, and you need no account."),
+                ui.p("A person reads what you wrote and answers. The answer appears on the page behind the link, also while you look at it."),
+                ui.quiet("Nobody else can find your ticket. Please send no passwords, not even to us.")
+            ])
+        ])
+    ])
 }
 
 // The form with what is wrong with the picture, or the name under which it is stored now. No picture is "".
@@ -144,7 +127,7 @@ pub fn open_ticket(req: Request, files: Map[Upload]) -> Answer {
     return redirect("/tickets/{id}")
 }
 
-fn missing() -> Answer { return not_found(ui.problem(site(), "Not found", "There is no such ticket.")) }
+fn missing() -> Answer { return not_found(ui.problem(look.site(), "Not found", "There is no such ticket.")) }
 
 fn reply_form(id: Id) -> ui.Form {
     return ui.form(text.url("/tickets/{id}"), "Send", [ui.area("text", "Write back") with { most: 4000 }, photo()])
@@ -159,7 +142,7 @@ fn follow_page(t: tickets.Ticket, form: ui.Form) -> Answer {
     let below = if t.state == tickets.State.Closed {
         ui.notice(ui.Tone.Good, "This ticket is closed.", [ui.link("/", "Open a new one if something is left.")])
     } else { ui.show(form) }
-    return page(visitor(t.subject, [thread(t, false), below, ui.quiet("The address of this page is your private link. An answer appears here by itself.")]))
+    return page(look.visitor(t.subject, [thread(t, false), below, ui.quiet("The address of this page is your private link. An answer appears here by itself.")]))
 }
 
 pub fn write_back(req: Request, files: Map[Upload]) -> Answer {

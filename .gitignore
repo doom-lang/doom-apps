@@ -2,6 +2,10 @@
 *.doomkey
 *.db
 *.db-*
+*.sessions
 __pycache__/
-watchtower/out/*
-!watchtower/out/.keep
+mail/
+ledger/exports/*
+!ledger/exports/.keep
+helpdesk/pictures/*
+!helpdesk/pictures/.keep

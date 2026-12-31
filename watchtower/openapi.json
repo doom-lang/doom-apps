@@ -38,7 +38,7 @@
             "type": "string"
           },
           "examples": {
-            "description": "Up to 20 addresses that they asked for, as they wrote them.",
+            "description": "Up to 20 pages that they asked for, as they wrote them. Empty in the list of all.",
             "items": {
               "type": "string"
             },

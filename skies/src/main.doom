@@ -2,6 +2,7 @@
 //
 // If one of the two servers is down or sends something else than expected, the page says so and the app goes on.
 module main
+import look
 import ui
 import weather
 needs http.serve("8083"), fs.read("pictures/")
@@ -16,35 +17,8 @@ fn picture(req: Request) -> Answer {
     return file("pictures/{name}")
 }
 
-fn site() -> ui.Site {
-    let look = html("""
-        <style>
-        .now{{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1.5rem}}
-        .now svg{{width:5rem;height:5rem;stroke-width:1.4;color:var(--a)}}
-        .now b{{font-size:4rem;line-height:1;letter-spacing:-.04em}}
-        td svg{{color:var(--a);vertical-align:-.25em;margin-right:.5rem}}
-        </style>
-        """)
-    return ui.site("Skies") with {
-        theme: ui.Theme.Auto, accent: ui.Accent.Teal, soft: true, head: [look],
-        foot: [html("Weather data by <a href=\"https://open-meteo.com/\">Open-Meteo.com</a>")]
-    }
-}
-
 fn text_of(sky: weather.Sky) -> Str {
     return match sky { Clear => "Clear", Cloudy => "Cloudy", Fog => "Fog", Rain => "Rain", Snow => "Snow", Storm => "Thunderstorm" }
-}
-
-// Whole pictures, because no value may stand inside of an <svg>.
-fn sign(sky: weather.Sky) -> Html {
-    return match sky {
-        Clear => html("<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"4.5\"/><path d=\"M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M5 5l1.7 1.7M17.3 17.3L19 19M5 19l1.7-1.7M17.3 6.7L19 5\"/></svg>"),
-        Cloudy => html("<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 17a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8a4.5 4.5 0 0 1 0 9z\"/></svg>"),
-        Fog => html("<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 8h16M3 12h13M7 16h14M19 12h2\"/></svg>"),
-        Rain => html("<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 17a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8a4.5 4.5 0 0 1 0 9z\"/><path d=\"M8 20l-1 2M12.5 20l-1 2M17 20l-1 2\"/></svg>"),
-        Snow => html("<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 17a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8a4.5 4.5 0 0 1 0 9z\"/><path d=\"M8 21h.01M12 20h.01M16 21h.01\"/></svg>"),
-        Storm => html("<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 17a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8a4.5 4.5 0 0 1 0 9z\"/><path d=\"M13 12l-2.5 4.5h3L11 22\"/></svg>")
-    }
 }
 
 fn asked(query: Map[Str]) -> ui.Form {
@@ -60,12 +34,12 @@ fn home(req: Request) -> Html {
     let units = weather.Units.parse(ui.value(form, "units")) ?? weather.Units.Metric
     let form = if form.sent && city != "" { form } else { asked(map()) with { sent: false, errors: map() } }
     if city == "" {
-        let sun = html("<img src=\"/pictures/sun.png\" alt=\"\" width=\"96\" height=\"96\">")
-        return ui.view(site() with { description: "The weather of the next seven days for any city." }, "Where?", [sun, ui.p("The next seven days for any city."), ui.show(form)])
+        let sun = html("<div class=\"now clear\"><img src=\"/pictures/sun.png\" alt=\"\" width=\"128\" height=\"128\"><span>The weather of today<br>and the next seven days, for any city.</span></div>")
+        return ui.view(look.site() with { description: "The weather of today and the next seven days, for any city." }, "Where are you?", [sun, ui.show(form)])
     }
     let places = weather.places(city)
     if len(places) == 0 {
-        return ui.view(site(), "Not found", [ui.p("No such city, or the service that knows them does not answer."), ui.show(form)])
+        return ui.view(look.site(), "Not found", [ui.p("No such city, or the service that knows them does not answer."), ui.show(form)])
     }
     // Several places can have this name. The address says which one.
     let wanted = text.decimal(req.query["place"] ?? "", 0) ?? 0
@@ -78,10 +52,10 @@ fn home(req: Request) -> Html {
     let p = places[which]
     let more = if len(others) == 0 { ui.say("") } else { ui.more("Another {p.name}?", others) }
     let found = weather.at(p, units) else {
-        return ui.view(site(), where_of(p), [ui.p("The weather service gives no answer for this place at the moment."), ui.show(form)])
+        return ui.view(look.site(), where_of(p), [ui.p("The weather service gives no answer for this place at the moment."), ui.show(form)])
     }
-    return ui.view(site() with { description: "The weather in {p.name} now and for the next seven days." }, where_of(p), [
-        ui.show(form), now(found, units), charts(found, units), days(found, units), more
+    return ui.view(look.site() with { description: "The weather in {p.name} now and for the next seven days." }, where_of(p), [
+        now(found, units), ui.show(form), charts(found, units), days(found, units), more
     ])
 }
 
@@ -96,16 +70,17 @@ fn where_of(p: weather.Place) -> Str {
 
 fn now(w: weather.Weather, units: weather.Units) -> Html {
     let speed = match units { Metric => "km/h", Imperial => "mph" }
-    let sign = sign(w.sky)
+    let sign = look.sign(w.sky)
     let says = text_of(w.sky)
-    return html("<div class=\"now\">{sign}<b>{w.warmth}°</b><span>{says}<br><span class=\"quiet\">Wind {w.wind} {speed}</span></span></div>")
+    let kind = text.lower(weather.Sky.name(w.sky))
+    return html("<div class=\"now {kind}\">{sign}<b>{w.warmth}°</b><span>{says}<br>Wind {w.wind} {speed}</span></div>")
 }
 
 fn charts(w: weather.Weather, units: weather.Units) -> Html {
     let degrees = ui.Measure.Of(match units { Metric => "°C", Imperial => "°F" })
     let warmth = ui.lines("The next 24 hours", degrees, ["Temperature"], [ui.point(h.at, h.warmth) for h in w.hours])
-    if all d in w.days: d.rain == 0 { return ui.charts(1, [warmth]) }
-    return ui.charts(2, [warmth, ui.columns("Rain", ui.Measure.Of("mm"), [ui.point(weekday(d.date), d.rain) for d in w.days])])
+    if all d in w.days: d.rain < 5 { return ui.charts(1, [warmth]) }
+    return ui.charts(2, [warmth, ui.columns("Rain", ui.Measure.Of("mm"), [ui.point(weekday(d.date), (d.rain + 5) / 10) for d in w.days])])
 }
 
 // "2026-12-31" as Thu.
@@ -116,12 +91,19 @@ pub fn weekday(date: Str) -> Str {
 
 fn days(w: weather.Weather, units: weather.Units) -> Html {
     let degree = match units { Metric => "°C", Imperial => "°F" }
-    let rows = [ui.row([ui.say(weekday(d.date)), sky_cell(d.sky), ui.say("{d.least} to {d.most} {degree}"), ui.say("{d.rain} mm")]) for d in w.days]
+    let rows = [ui.row([ui.say(weekday(d.date)), sky_cell(d.sky), ui.say("{d.least} to {d.most} {degree}"), ui.say(tenths(d.rain))]) for d in w.days]
     return ui.table(ui.head([ui.col("Day"), ui.col("Sky"), ui.num("Temperature"), ui.num("Rain")]), rows)
 }
 
+// 34 as 3.4 mm.
+fn tenths(rain: Int) -> Str {
+    let whole = rain / 10
+    let rest = rain % 10
+    return "{whole}.{rest} mm"
+}
+
 fn sky_cell(sky: weather.Sky) -> Html {
-    let sign = sign(sky)
+    let sign = look.sign(sky)
     let says = text_of(sky)
     return html("{sign}{says}")
 }

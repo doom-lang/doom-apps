@@ -1,0 +1,11 @@
+// The face of Watchtower: night, one warning colour, and the type of a terminal.
+module look
+import ui
+
+pub fn site(user: Str) -> ui.Site {
+    // What attackers ask for is often long, and has no spaces.
+    let wrap = html("<style>td code{{overflow-wrap:anywhere}}</style>")
+    return ui.site("Watchtower") with {
+        theme: ui.Theme.Dark, accent: ui.Accent.Rust, face: ui.Face.Mono, tight: true, user: user, account: "/login/account", head: [wrap]
+    }
+}

@@ -21,6 +21,7 @@ struct Daily {
 struct Forecast { current: Current, hourly: Hourly, daily: Daily }
 
 pub struct Hour { at: Str, warmth: Int }
+// Temperatures are whole degrees, and rain is in tenths of a millimetre.
 pub struct Day { date: Str, sky: Sky, most: Int, least: Int, rain: Int }
 pub struct Weather { sky: Sky, warmth: Int, wind: Int, hours: List[Hour], days: List[Day] }
 
@@ -49,7 +50,7 @@ fn read(f: Forecast) -> Weather {
     ]
     let d = f.daily
     let days = [
-        Day { date: d.time[i], sky: sky(code(d.weather_code, i)), most: whole(d.temperature_2m_max, i), least: whole(d.temperature_2m_min, i), rain: whole(d.precipitation_sum, i) }
+        Day { date: d.time[i], sky: sky(code(d.weather_code, i)), most: whole(d.temperature_2m_max, i), least: whole(d.temperature_2m_min, i), rain: number(d.precipitation_sum, i, 1) }
         for i in list.range(0, len(d.time))
     ]
     let now = f.current
@@ -68,8 +69,13 @@ fn from_clock(time: Str) -> Int
 pub fn whole(values: List[Option[Str]], i: Int) -> Int
     requires i >= 0
 {
-    if i >= len(values) { return 0 }
-    return text.decimal(values[i] ?? "", 0) ?? 0
+    return number(values, i, 0)
+}
+
+fn number(values: List[Option[Str]], i: Int, places: Int) -> Int
+    requires i >= 0 && places >= 0 && places <= 1
+{
+    return if i < len(values) { text.decimal(values[i] ?? "", places) ?? 0 } else { 0 }
 }
 
 fn code(values: List[Option[Int]], i: Int) -> Int

@@ -2,6 +2,7 @@
 // their own books. The queries say so, because the program does not compile otherwise.
 module main
 import books
+import look
 import money
 import ui
 needs db, http.serve("8081"), fs.read("exports/"), fs.write("exports/")
@@ -49,27 +50,12 @@ const MONTHS = 12
 
 pub fn main() {}
 
-// The look of all pages
-
-fn site(here: Str) -> ui.Site {
-    return ui.site("Ledger") with {
-        theme: ui.Theme.Light,
-        accent: ui.Accent.Ink,
-        here: here,
-        nav: [ui.to("/", "Invoices"), ui.to("/customers", "Customers"), ui.to("/report", "Report"), ui.to("/details", "Details")]
-    }
-}
-
-fn view(here: Str, user: Str, title: Str, body: List[Html]) -> Html {
-    return ui.view(site(here) with { user: user, account: "/login/account" }, title, body)
-}
-
-fn frame(title: Str, form: Html) -> Html {
-    let link = if title == "Sign in" { ui.link("/join", "Open an account") } else { ui.link("/", "Your invoices") }
-    return ui.door(site("") with { foot: [link] }, title, form)
-}
-
 // Accounts
+
+// Around the forms that Doom makes for them.
+fn frame(title: Str, form: Html) -> Html {
+    return look.door(title, form, if title == "Sign in" { ui.link("/join", "Open an account") } else { ui.link("/", "Your invoices") })
+}
 
 fn account_form() -> ui.Form {
     return ui.form("/join", "Open it", [
@@ -81,7 +67,7 @@ fn account_form() -> ui.Form {
 fn join(req: Request) -> Html { return join_page(account_form()) }
 
 fn join_page(form: ui.Form) -> Html {
-    return ui.door(site("") with { foot: [ui.link("/login", "Sign in instead")] }, "Open an account", ui.show(form))
+    return look.door("Open an account", ui.show(form), ui.link("/login", "Sign in instead"))
 }
 
 pub fn create(req: Request) -> Answer {
@@ -112,36 +98,38 @@ fn state(i: books.Invoice, now: Int) -> Html {
     return if i.due < now { ui.badge(ui.Tone.Bad, "overdue") } else { ui.badge(ui.Tone.Plain, "open") }
 }
 
+fn many(all: List[books.Invoice]) -> Str {
+    let count = len(all)
+    return if count == 1 { "1 invoice" } else { "{count} invoices" }
+}
+
 pub fn home(req: Request, user: Str) -> Html {
     let now = time.now()
     let sign = books.sender(user).currency
     let all = books.invoices(user)
     if len(all) == 0 {
         let start = if len(books.customers(user)) == 0 { ui.go(ui.Look.Main, "/customers", "Add a customer") } else { ui.go(ui.Look.Main, "/new", "Write an invoice") }
-        return view("/", user, "Invoices", [ui.empty("No invoices yet", "An invoice goes to a customer, and gets its lines one by one.", [start])])
+        return look.view("/", user, "Invoices", [ui.empty("No invoices yet", "An invoice goes to a customer, and gets its lines one by one.", [start])])
     }
     let open = [i for i in all if i.paid == none]
     let late = [i for i in open if i.due < now]
     let this_year = time.parts(now).year
     let paid = [gross(i) for i in all if time.parts(i.paid ?? 0).year == this_year]
-    let shown = if (req.query["show"] ?? "") == "open" { open } else { all }
+    let only_open = (req.query["show"] ?? "") == "open"
     let rows = [
         ui.row_at("invoice-{i.id}", [
             ui.link(text.url("/invoices/{i.id}"), i.title), ui.say(i.number), ui.say(i.customer), ui.say(ui.day(i.due)), state(i, now), ui.say(ui.money(gross(i), sign))
         ])
-        for i in shown
+        for i in if only_open { open } else { all }
     ]
     let head = ui.head([
         ui.col("Invoice"), ui.col("Number") with { phone: false }, ui.col("Customer") with { phone: false }, ui.col("Due") with { phone: false }, ui.col("State"), ui.num("Total")
     ]) with { empty: "Everything is paid." }
-    let only_open = (req.query["show"] ?? "") == "open"
-    let still = len(open)
-    let overdue = len(late)
-    let page = site("/") with { user: user, account: "/login/account", actions: [ui.go(ui.Look.Main, "/new", "New invoice")] }
+    let page = look.site("/") with { user: user, account: "/login/account", actions: [ui.go(ui.Look.Main, "/new", "New invoice")] }
     return ui.view(page, "Invoices", [
         ui.grid(3, [
-            ui.stat("Still open", ui.money(list.sum([gross(i) for i in open]), sign), "invoices: {still}"),
-            ui.stat("Overdue", ui.money(list.sum([gross(i) for i in late]), sign), "invoices: {overdue}"),
+            ui.stat("Still open", ui.money(list.sum([gross(i) for i in open]), sign), many(open)),
+            ui.stat("Overdue", ui.money(list.sum([gross(i) for i in late]), sign), many(late)),
             ui.stat("Paid this year", ui.money(list.sum(paid), sign), "")
         ]),
         ui.tabs([ui.to("/", "All"), ui.to("/?show=open", "Open")], if only_open { "/?show=open" } else { "/" }),
@@ -162,11 +150,11 @@ fn new_invoice(req: Request, user: Str) -> Html { return new_page(user, new_form
 
 fn new_page(user: Str, form: ui.Form) -> Html {
     if len(books.customers(user)) == 0 {
-        return view("/", user, "New invoice", [
+        return look.view("/", user, "New invoice", [
             ui.empty("No customers yet", "An invoice goes to a customer.", [ui.go(ui.Look.Main, "/customers", "Add the first one")])
         ])
     }
-    return view("/", user, "New invoice", [ui.show(form)])
+    return look.view("/", user, "New invoice", [ui.show(form)])
 }
 
 pub fn add_invoice(req: Request, user: Str) -> Answer {
@@ -179,7 +167,7 @@ pub fn add_invoice(req: Request, user: Str) -> Answer {
 }
 
 fn missing(user: Str) -> Answer {
-    return not_found(ui.problem(site("/") with { user: user }, "Not found", "You have no such invoice."))
+    return not_found(ui.problem(look.site("/") with { user: user }, "Not found", "You have no such invoice."))
 }
 
 fn line_form(id: Id) -> ui.Form {
@@ -197,7 +185,11 @@ pub fn show_invoice(req: Request, user: Str) -> Answer {
 
 fn item_row(i: books.Invoice, item: books.Item, sign: Str) -> Html {
     let line = item.line
-    let cells = [ui.say(line.what), ui.say(ui.count(line.count)), ui.say(ui.money(line.cents, sign)), ui.say(ui.money(money.total(line), sign))]
+    let count = ui.count(line.count)
+    let each = ui.money(line.cents, sign)
+    // On a telephone the count stands below the text, because four columns have no room there.
+    let what = html("{line.what}<small class=\"per quiet\">{count} × {each}</small>")
+    let cells = [what, ui.say(count), ui.say(each), ui.say(ui.money(money.total(line), sign))]
     if i.paid == none { cells = push(cells, ui.post(ui.Look.Calm, text.url("/invoices/{i.id}/lines/{item.id}/remove"), "Remove")) }
     return ui.row_at("line-{item.id}", cells)
 }
@@ -207,35 +199,39 @@ fn sum_row(label: Str, amount: Str, open: Bool) -> Html {
     return ui.row(if open { push(cells, ui.say("")) } else { cells })
 }
 
+// The invoice as it goes to the customer. On paper there is nothing else.
+fn sheet(i: books.Invoice, from: books.Sender, table: Html) -> Html {
+    let address = if from.address == "" { ui.link("/details", "Add your address") } else { ui.quiet(from.address) }
+    let facts = ui.facts([
+        ui.fact("Invoice", ui.strong(i.number)), ui.fact("Written", ui.say(ui.day(i.issued))),
+        ui.fact("Due", ui.say(ui.day(i.due))), ui.fact("State", state(i, time.now()))
+    ])
+    return html("""
+        <section class="sheet stack"><div class="ends"><div><p><strong>{from.name}</strong></p>{address}<p class="quiet">{from.bank}</p></div>{facts}</div>
+        <div><p class="quiet">To</p><p><strong>{i.customer}</strong></p><p class="quiet">{i.email}</p></div>{table}</section>
+        """)
+}
+
 fn invoice_page(user: Str, id: Id, form: ui.Form) -> Answer {
     let i = books.invoice(user, id) else { return missing(user) }
     let from = books.sender(user)
     let items = books.items(user, id)
     let bill = money.bill(money.net([item.line for item in items]), i.percent)
     let open = i.paid == none
-    let columns = [ui.col("What"), ui.num("Count"), ui.num("Each") with { phone: false }, ui.num("Total")]
+    let columns = [ui.col("What"), ui.num("Count") with { phone: false }, ui.num("Each") with { phone: false }, ui.num("Total")]
     let foot = [
         sum_row("Net", ui.money(bill.net, from.currency), open),
         sum_row("Tax, {i.percent}%", ui.money(bill.tax, from.currency), open),
         sum_row("To pay", ui.money(bill.gross, from.currency), open)
     ]
     let head = ui.head(if open { push(columns, ui.num("")) } else { columns }) with { foot: foot, empty: "No lines yet." }
-    let address = if from.address == "" { ui.link("/details", "Add your address") } else { ui.quiet(from.address) }
-    let body = [
-        ui.grid(2, [
-            ui.card("From", [ui.p(from.name), address, ui.quiet(from.bank)]),
-            ui.card("To", [ui.p(i.customer), ui.quiet(i.email)])
-        ]),
-        ui.facts([
-            ui.fact("Number", ui.say(i.number)), ui.fact("Written", ui.say(ui.day(i.issued))), ui.fact("Due", ui.say(ui.day(i.due))), ui.fact("State", state(i, time.now()))
-        ]),
-        ui.table(head, [item_row(i, item, from.currency) for item in items])
-    ]
+    let table = ui.table(head, [item_row(i, item, from.currency) for item in items])
+    let body = [sheet(i, from, table)]
     if open {
         let paid = ui.confirm(ui.Look.Second, "paid", text.url("/invoices/{id}/paid"), "Mark as paid", "Is it paid?", "A paid invoice cannot be changed any more.")
         body = push(push(body, ui.section("Add a line", [ui.show(form)])), ui.actions([paid]))
     }
-    let site = site("/") with { user: user, account: "/login/account", path: [ui.to("/", "Invoices")] }
+    let site = look.site("/") with { user: user, account: "/login/account", path: [ui.to("/", "Invoices")] }
     return page(ui.view(site, i.title, body))
 }
 
@@ -277,7 +273,7 @@ fn customers(req: Request, user: Str) -> Html { return customer_page(user, custo
 fn customer_page(user: Str, form: ui.Form) -> Html {
     let head = ui.head([ui.col("Name"), ui.col("Email")]) with { empty: "No customers yet. The first one goes in below." }
     let rows = [ui.row_at("customer-{c.id}", [ui.say(c.name), ui.say(c.email)]) for c in books.customers(user)]
-    return view("/customers", user, "Customers", [ui.table(head, rows), ui.section("Add a customer", [ui.show(form)])])
+    return look.view("/customers", user, "Customers", [ui.table(head, rows), ui.section("Add a customer", [ui.show(form)])])
 }
 
 pub fn add_customer(req: Request, user: Str) -> Answer {
@@ -305,7 +301,7 @@ fn report(req: Request, user: Str) -> Html {
         paid = put(paid, month, (paid[month] ?? 0) + gross(i))
     }
     let measure = ui.Measure.Money(sign)
-    return view("/report", user, "Report", [
+    return look.view("/report", user, "Report", [
         ui.charts(1, [ui.columns("Paid each month", measure, [ui.point(names[n], paid[months[n]] ?? 0) for n in list.range(0, MONTHS)])]),
         ui.charts(1, [ui.bars("Written for each customer", measure, [ui.point(name, of[name] ?? 0) for name in keys(of)])]),
         ui.section("For your tax adviser", [
@@ -358,7 +354,7 @@ fn details(req: Request, user: Str) -> Html {
 
 fn details_page(user: Str, form: ui.Form, toast: Str) -> Html {
     let leave = ui.confirm(ui.Look.Danger, "leave", "/leave", "Delete my account", "Delete everything?", "All customers and invoices go with it. Doom asks for your password first.")
-    return ui.view(site("/details") with { user: user, account: "/login/account", toast: toast }, "Details", [
+    return ui.view(look.site("/details") with { user: user, account: "/login/account", toast: toast }, "Details", [
         ui.show(form), ui.section("Leave", [ui.p("Your account and all your books are deleted at once."), ui.actions([leave])])
     ])
 }

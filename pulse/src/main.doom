@@ -64,11 +64,13 @@ fn look(site: Site) -> Look {
 }
 
 fn show(l: Look) {
+    // All names one below the other.
+    let name = l.site + text.slice("            ", 0, if len(l.site) < 12 { 12 - len(l.site) } else { 0 })
     match l.state {
-        Up => print("up     {l.site}\t{l.ms} ms"),
-        Slow => print("SLOW   {l.site}\t{l.ms} ms, much more than usual"),
-        Wrong => print("WRONG  {l.site}\tnot the page we know"),
-        Down => print("DOWN   {l.site}\tno answer")
+        Up => print("up     {name}{l.ms} ms"),
+        Slow => print("SLOW   {name}{l.ms} ms, much more than usual"),
+        Wrong => print("WRONG  {name}not the page we know"),
+        Down => print("DOWN   {name}no answer")
     }
 }
 
@@ -83,7 +85,7 @@ fn main() {
     let wanted = text.lower(input("site"))
     let sites = [site for site in Site.all() if wanted == "" || text.lower(Site.name(site)) == wanted]
     // A name with a typing error would check nothing, and "all up" would be a lie.
-    if len(sites) == 0 { print("WRONG  {wanted}\tno site has this name") }
+    if len(sites) == 0 { print("WRONG  {wanted}: no site has this name") }
     let down = if len(sites) == 0 { 1 } else { 0 }
     for site in sites {
         let found = look(site)

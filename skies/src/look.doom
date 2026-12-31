@@ -1,0 +1,39 @@
+// The face of Skies: the colour of the sky, a large number, and a small picture for each kind of weather.
+module look
+import ui
+import weather
+
+// The sky stands behind the temperature. White text has a contrast of at least 4.5 on each of these colours.
+pub fn site() -> ui.Site {
+    let look = html("""
+        <style>
+        .now{{display:flex;flex-wrap:wrap;align-items:center;gap:1rem 2rem;padding:clamp(1.5rem,5vw,3.5rem);border-radius:1.25rem;color:#fff;background:linear-gradient(160deg,var(--from),var(--to))}}
+        .now svg{{width:7rem;height:7rem;stroke-width:1.1}}
+        .now b{{font-size:clamp(5rem,14vw,8.5rem);font-weight:200;line-height:.9;letter-spacing:-.05em}}
+        .now span{{font-size:1.25rem;line-height:1.4}}
+        .clear{{--from:#0a4a86;--to:#1f6fae}}.cloudy{{--from:#3a4c5c;--to:#5b6e7d}}.fog{{--from:#454d52;--to:#666d71}}
+        .rain{{--from:#1c3550;--to:#3a6186}}.snow{{--from:#3f5a78;--to:#5c7590}}.storm{{--from:#1f1b3d;--to:#4b3f7a}}
+        :root{{--ground:light-dark(#eef4fa,#0c1219);--panel:light-dark(#fff,#141c26);--line:light-dark(#d3dfeb,#273341);--wash:light-dark(#e0eaf4,#1d2835)}}
+        td svg{{color:var(--a);vertical-align:-.25em;margin-right:.5rem}}
+        </style>
+        """)
+    return ui.site("Skies") with {
+        theme: ui.Theme.Auto,
+        accent: ui.Accent.Blue,
+        soft: true,
+        head: [look],
+        foot: [html("Weather data by <a href=\"https://open-meteo.com/\">Open-Meteo.com</a>")]
+    }
+}
+
+// Whole pictures, because no value may stand inside of an <svg>.
+pub fn sign(sky: weather.Sky) -> Html {
+    return match sky {
+        Clear => html("<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"4.5\"/><path d=\"M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M5 5l1.7 1.7M17.3 17.3L19 19M5 19l1.7-1.7M17.3 6.7L19 5\"/></svg>"),
+        Cloudy => html("<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 17a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8a4.5 4.5 0 0 1 0 9z\"/></svg>"),
+        Fog => html("<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 8h16M3 12h13M7 16h14M19 12h2\"/></svg>"),
+        Rain => html("<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 17a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8a4.5 4.5 0 0 1 0 9z\"/><path d=\"M8 20l-1 2M12.5 20l-1 2M17 20l-1 2\"/></svg>"),
+        Snow => html("<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 17a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8a4.5 4.5 0 0 1 0 9z\"/><path d=\"M8 21h.01M12 20h.01M16 21h.01\"/></svg>"),
+        Storm => html("<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 17a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8a4.5 4.5 0 0 1 0 9z\"/><path d=\"M13 12l-2.5 4.5h3L11 22\"/></svg>")
+    }
+}

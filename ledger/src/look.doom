@@ -1,0 +1,34 @@
+// The face of Ledger: paper, ink, and the red line at the edge of an old account book.
+module look
+import ui
+
+pub fn site(here: Str) -> ui.Site {
+    let paper = html("""
+        <style>
+        :root{{--ground:#f4efe4;--panel:#fffdf8;--wash:#ece5d5;--line:#ddd3bf;--quiet:#5f5747;--edge:#8b8069}}
+        .sheet{{padding:clamp(1.1rem,4vw,3rem);background:var(--panel);outline:var(--rule);border-left:5px double #a8483f;box-shadow:0 24px 48px -32px #3a2f1a}}
+        .sheet .wide{{border:0}}
+        .sheet tfoot tr:last-child{{font-size:1.25rem}}
+        .ends{{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem 3rem}}
+        .ends .facts{{border:0;min-width:15rem}}
+        .sheet p{{line-height:1.45}}
+        .per{{display:none}}
+        @media(max-width:40rem){{.per{{display:block}}}}
+        @media print{{.sheet{{padding:0;border:0;outline:0;box-shadow:none}}.sheet~*,.ends dl>:nth-last-child(-n+2){{display:none}}}}
+        </style>
+        """)
+    return ui.site("Ledger") with {
+        theme: ui.Theme.Light,
+        accent: ui.Accent.Ink,
+        face: ui.Face.Serif,
+        head: [paper],
+        here: here,
+        nav: [ui.to("/", "Invoices"), ui.to("/customers", "Customers"), ui.to("/report", "Report"), ui.to("/details", "Details")]
+    }
+}
+
+pub fn view(here: Str, user: Str, title: Str, body: List[Html]) -> Html {
+    return ui.view(site(here) with { user: user, account: "/login/account" }, title, body)
+}
+
+pub fn door(title: Str, form: Html, link: Html) -> Html { return ui.door(site("") with { foot: [link] }, title, form) }

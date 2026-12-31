@@ -3,6 +3,7 @@
 module main
 import clients
 import lines
+import look
 import signs
 import store
 import ui
@@ -57,7 +58,7 @@ struct Suspect {
     tried: List[Str],
     /// Why somebody said that this is no attacker, or nothing.
     harmless: Option[Str],
-    /// Up to 20 addresses that they asked for, as they wrote them.
+    /// Up to 20 pages that they asked for, as they wrote them. Empty in the list of all.
     examples: List[Str]
 }
 
@@ -87,6 +88,7 @@ pub fn main() {
 fn log_file() -> Str { return if input("file") == "" { "access.log" } else { input("file") } }
 
 pub fn watch() {
+    let start = time.monotonic()
     let file = log_file()
     let all = fs.lines("logs/{file}", 0)
     if len(all) == 0 { return }
@@ -99,18 +101,13 @@ pub fn watch() {
         match lines.read(line) { some(hit) => store.add(hit), none => { unread = unread + 1 } }
     }
     store.read_until(file, all[0], from + count, count, unread)
-    log("read {count} lines")
+    let took = time.monotonic() - start
+    log("read {count} lines in {took} ms")
 }
 
 // Pages
 
-fn site(user: Str) -> ui.Site {
-    return ui.site("Watchtower") with {
-        theme: ui.Theme.Dark, accent: ui.Accent.Rust, tight: true, user: user, account: "/login/account"
-    }
-}
-
-fn frame(title: Str, form: Html) -> Html { return ui.door(site(""), title, form) }
+fn frame(title: Str, form: Html) -> Html { return ui.door(look.site(""), title, form) }
 
 fn overview(req: Request, user: Str) -> Html {
     let total = store.total()
@@ -128,7 +125,7 @@ fn overview(req: Request, user: Str) -> Html {
     let head = ui.head([ui.num("Points"), ui.col("Address"), ui.col("What they tried"), ui.num("Requests") with { phone: false }, ui.col("Last seen") with { phone: false }]) with {
         empty: if total.lines == 0 { "The first look at the log comes ten seconds after the start." } else { "Nothing in this log looks like an attack." }
     }
-    return ui.view(site(user) with { lead: "The last 24 hours of the log, which ends {until}." }, "Who is at the gate?", [
+    return ui.view(look.site(user) with { lead: "The last 24 hours of the log, which ends {until}." }, "Who is at the gate?", [
         ui.grid(4, [
             ui.stat("Suspects", ui.count(len(bad)), ""), ui.stat("Attacks", ui.count(total.attacks), ""),
             ui.stat("Lines", ui.count(total.lines), ""), ui.stat("Not understood", ui.count(total.unread), "")
@@ -152,7 +149,7 @@ fn why_form(address: Str) -> ui.Form {
     ])
 }
 
-fn missing(user: Str) -> Answer { return not_found(ui.problem(site(user), "Not found", "Nobody with this address attacked.")) }
+fn missing(user: Str) -> Answer { return not_found(ui.problem(look.site(user), "Not found", "Nobody with this address attacked.")) }
 
 fn suspect(req: Request, user: Str) -> Answer {
     let address = req.path["address"] ?? ""
@@ -163,7 +160,7 @@ fn suspect_page(user: Str, address: Str, form: ui.Form) -> Answer {
     let s = store.suspect(address) else { return missing(user) }
     let seen = [ui.row([ui.time(e.at), ui.badge(ui.Tone.Bad, e.name), ui.code(e.page)]) for e in store.examples(address)]
     let note = if s.harmless == "" { ui.section("Known?", [ui.show(form)]) } else { ui.notice(ui.Tone.Good, "No attacker", [ui.p(s.harmless)]) }
-    return page(ui.view(site(user) with { path: [ui.to("/", "Overview")] }, s.address, [
+    return page(ui.view(look.site(user) with { path: [ui.to("/", "Overview")] }, s.address, [
         ui.grid(3, [ui.stat("Points", str(s.points), ""), ui.stat("Requests", ui.count(s.requests), ""), ui.stat("Refused", ui.count(s.refused), "")]),
         ui.table(ui.head([ui.col("When") with { phone: false }, ui.col("Sign"), ui.col("What they asked for")]), seen),
         note

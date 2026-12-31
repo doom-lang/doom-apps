@@ -2,11 +2,11 @@
 
 <p>
   <a href="https://github.com/AnahatM/doom"><img src="https://raw.githubusercontent.com/AnahatM/doom/main/docs/assets/judged.svg" alt="Judged by Doom" height="20" /></a>
-  <img src="https://img.shields.io/badge/may_touch-three_servers-b4ff00?style=flat-square&labelColor=04140b" alt="May touch three servers" />
+  <img src="https://img.shields.io/badge/may_touch-three_servers,_one_database-b4ff00?style=flat-square&labelColor=04140b" alt="May touch three servers and one database" />
 </p>
 
-**Are my sites up, and do they still say what they should?** For a build server, after each deployment. Pulse looks at all of them and
-ends with exit code 3 if one is down or wrong, so that the build stops too.
+**Are my sites up, do they still say what they should, and are they as fast as usual?** For a build server, after each deployment. Pulse
+looks at all of them and ends with exit code 3 if one is down or wrong, so that the build stops too.
 
 <img src="../art/pulse-run.svg" alt="Two runs of Pulse: all sites up, and one that is wrong and ends with exit code 3" width="100%" />
 
@@ -21,34 +21,27 @@ In the second run, Pulse was told to expect another word on the page of GitHub.
 | The line in the source | In another language | In Doom | Rule |
 | --- | --- | --- | --- |
 | `http.try_get("https://github.com/about")` | An address from outside lets a stranger look into your own network | The address stands in the source, and nothing else can pick the server | [B020](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b020) |
-| `needs net("https://github.com")` | Any line of any library may call any server | Three servers, and every other one does not compile | [B011](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b011) |
-| `none => print("DOWN  {site}\tno answer")` | An exception that nobody caught, or one that somebody caught and forgot | A `match` without the case `none` does not compile | [B001](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b001) |
-| `requires list.contains(sites(), site)` | A name that nobody planned for gets the wrong page | The function does not begin | [R042](https://github.com/AnahatM/doom/blob/main/docs/errors.md#r042) |
+| `needs db, net("https://github.com")` | Any line of any library may call any server | Three servers, and every other one does not compile | [B011](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b011) |
+| `enum Site { GitHub, Rust, Portfolio }` | A fourth site is added, and nobody notices that it is never asked | A `match` without an arm for it does not compile | [B040](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b040) |
+| `let answer = fetch(site) else` | An exception that nobody caught, or one that somebody caught and forgot | `fetch` gives an `Option`, and the program has to say what happens without an answer | [B040](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b040) |
+| `ensures list.contains(took, result)` | The usual time is an average, and one bad night moves it | What is usual is a time that was really measured, the one in the middle | [R043](https://github.com/AnahatM/doom/blob/main/docs/errors.md#r043) |
 | `requires down == 0` | The script prints an error and ends with 0, and the build goes on | The program ends with exit code 3 | [R042](https://github.com/AnahatM/doom/blob/main/docs/errors.md#r042) |
 
 ## Try to break it
 
-Give it a server of your choice, here the one where clouds keep their keys:
+Ask for a site that is not on the list, or make a typing error:
 
 ```console
-$ doom run pulse.doomed --input site=http://169.254.169.254/
-WRONG http://169.254.169.254/	no site has this name
+$ doom run pulse.doomed --db pulse.db --input site=githbu
+WRONG  githbu: no site has this name
 DOOMED[R042]: a function was called in a way that its contract forbids (execution stopped, fail-closed)
 ```
 
-Now be the careless programmer. In line 16 of `src/main.doom`, ask for `input("url")` instead of `"https://github.com/about"`:
+Now be the careless programmer, and let somebody choose the server. Write `http.try_get(input("url"))` in line 28 of `src/main.doom`:
 
 ```console
 $ doom build
-src/main.doom:16: error[B020]: http.try_get() needs its URL as literal text, so that nothing else picks the server
-build refused: no artifact was produced
-```
-
-Or for a server that is not on the list, `"https://example.com/"`:
-
-```console
-$ doom build
-src/main.doom:16: error[B011]: https://example.com is not listed in 'needs net(...)'
+src/main.doom:28: error[B020]: http.try_get() needs its URL as literal text, so that nothing else picks the server
 build refused: no artifact was produced
 ```
 
@@ -56,34 +49,31 @@ build refused: no artifact was produced
 
 ```sh
 doom build
-doom run pulse.doomed                        # all of them
-doom run pulse.doomed --input site=github    # one of them
+doom run pulse.doomed --db pulse.db
 ```
 
-To watch your own sites, change them in [`src/main.doom`](src/main.doom) and in the [`Doomfile`](Doomfile). One of the two alone is not enough,
-and that is the point: whoever reviews the `Doomfile` sees every server that this program can ever talk to.
+After five looks at a site Pulse knows what is usual, and says `SLOW` if one takes more than three times as long, and half a second
+longer. That does not stop the build. The database is one small file: keep it between two runs, or leave `--db` out and Pulse only looks at
+whether the sites are up and right.
 
-`doom run pulse.doomed --audit` writes down where it went:
+Put your own sites into [`src/main.doom`](src/main.doom), in `Site`, `fetch` and `expected`, and their servers into `needs` and into the
+[`Doomfile`](Doomfile). The compiler names each place that you forget.
 
-```console
-$ doom run pulse.doomed --audit --input site=github
-up    github	243 ms
-all up
-audit {"bytes":0,"event":"http.send","keys":[],"method":"GET","origin":"https://github.com"}
-audit {"address":"140.82.112.3","bytes":259707,"event":"http.reply","status":200}
-```
+Test it with `doom test`. A test reaches no server, so it works on a train as well.
 
 ## Its Doomfile
 
 ```toml
 [grants]
 net = ["https://github.com", "https://rust-lang.org", "https://www.anahatmudgal.com"]
+db = true
 ```
 
 | | |
 | --- | --- |
 | `net` | three servers, only with HTTPS |
+| `db = true` | its own database, for how long each look took |
 
-No port, no files, no database, no programs, no secrets. It does not need the kit either, because it has no pages.
+No files, no port, no programs, no secrets, no libraries.
 
 [All five apps](../README.md) · [Doom](https://github.com/AnahatM/doom) · [Every error code](https://github.com/AnahatM/doom/blob/main/docs/errors.md)
