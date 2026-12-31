@@ -4,6 +4,8 @@ module ui_text
 // The smallest Int has no opposite, so it is written as it is.
 const SMALLEST = -9223372036854775807
 
+pub const ENGLISH = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec"
+
 // 1234567 as 1,234,567. Tables are full of these, so the usual sizes take the short way.
 pub fn count(n: Int) -> Str {
     if n < 0 {
@@ -57,6 +59,11 @@ fn known(ms: Int) -> Bool { return ms >= -62135596800000 && ms < 253402300800000
 pub fn day(names: Names, ms: Int) -> Str {
     if !known(ms) { return "—" }
     let at = time.parts(ms)
+    // The names that nearly every page has need no search.
+    if names.months == ENGLISH {
+        let month = time.format(ms, "MMM")
+        return "{at.day} {month} {at.year}"
+    }
     let months = text.split(names.months, " ")
     // Twelve names, or the number of the month.
     if len(months) != 12 { return time.day(ms) }

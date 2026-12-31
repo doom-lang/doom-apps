@@ -28,7 +28,7 @@ fn asked(query: Map[Str]) -> ui.Form {
     ]), query)
 }
 
-fn home(req: Request) -> Html {
+pub fn home(req: Request) -> Html {
     let form = asked(req.query)
     let city = ui.value(form, "city")
     let units = weather.Units.parse(ui.value(form, "units")) ?? weather.Units.Metric

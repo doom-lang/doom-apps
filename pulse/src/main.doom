@@ -64,8 +64,7 @@ fn look(site: Site) -> Look {
 }
 
 fn show(l: Look) {
-    // All names one below the other.
-    let name = l.site + text.slice("            ", 0, if len(l.site) < 12 { 12 - len(l.site) } else { 0 })
+    let name = text.pad_end(l.site, 12, " ")
     match l.state {
         Up => print("up     {name}{l.ms} ms"),
         Slow => print("SLOW   {name}{l.ms} ms, much more than usual"),

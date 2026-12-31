@@ -108,7 +108,7 @@ doom prove      # what cannot fail, whoever types what
 doom review     # all that a person has to look at before trusting it
 ```
 
-There are 52 tests in the apps. Some run a hundred times with values that Doom makes up, and functions with a contract are tried without
+There are 59 tests in the apps. Some run a hundred times with values that Doom makes up, and functions with a contract are tried without
 a test.
 
 ## What is in here

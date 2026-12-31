@@ -8,7 +8,7 @@ module lines
 pub struct Hit { address: Str, method: Str, page: Str, status: Int, at: Int }
     keeps status >= 100 && status <= 599
 
-const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec"
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 pub fn read(line: Str) -> Option[Hit] {
     let parts = text.split(line, "\"")
@@ -26,7 +26,7 @@ pub fn read(line: Str) -> Option[Hit] {
 pub fn moment(day: Str, zone: Str) -> Option[Int] {
     let parts = text.split(text.replace(text.replace(day, "[", ""), ":", "/"), "/")
     if len(parts) != 6 || len(zone) != 6 { return none }
-    let month = list.index(text.split(MONTHS, " "), parts[1]) else { return none }
+    let month = list.index(MONTHS, parts[1]) else { return none }
     let start = time.of(number(parts[2], 9999) ?? 0, month + 1, number(parts[0], 31) ?? 0) else { return none }
     let hour = number(parts[3], 23) else { return none }
     let minute = number(parts[4], 59) else { return none }

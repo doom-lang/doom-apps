@@ -54,3 +54,17 @@ fn test_an_agent_cannot_speak_for_a_person() -> Bool {
     let s = store.suspect("203.0.113.9") else { return false }
     return s.harmless == "The boss said so (agent)" && store.suspect("192.0.2.1") == none
 }
+
+fn test_programs_hear_what_was_wrong() -> Bool {
+    store.add(hit("203.0.113.9", "/.env", 404))
+    let nobody = main.suspect_of("agent", "192.0.2.1")
+    let known = main.suspect_of("agent", "203.0.113.9")
+    let short = main.mark_harmless("agent", "203.0.113.9", " x ")
+    return nobody.status == 404 && short.status == 422 && known.status == 200 && text.contains(known.body, "\"examples\":[\"/.env\"]")
+}
+
+fn test_a_script_in_the_log_stays_text() -> Bool {
+    store.add(hit("203.0.113.9", "/?q=<script>steal()</script>", 200))
+    let page = main.suspect(asking(map()) with { path: put(map(), "address", "203.0.113.9") }, "watch")
+    return page.status == 200 && text.contains(page.body, "&lt;script&gt;steal()") && !text.contains(page.body, "<script>steal")
+}

@@ -45,7 +45,8 @@ fn test_bob_cannot_add_to_the_invoice_of_ann() -> Bool {
 
 fn test_bob_sees_the_same_as_for_an_invoice_that_does_not_exist() -> Bool {
     let id = anns_invoice()
-    return main.show_invoice(request(at(id), map()), "bob") == main.show_invoice(request(at(id.new()), map()), "bob")
+    let hers = main.show_invoice(request(at(id), map()), "bob")
+    return hers.status == 404 && hers == main.show_invoice(request(at(id.new()), map()), "bob")
 }
 
 fn test_bob_cannot_use_a_customer_of_ann() -> Bool {
@@ -60,6 +61,21 @@ fn test_a_paid_invoice_is_closed() -> Bool {
     main.mark_paid(request(at(id), map()), "ann")
     add(id, "ann", "Late", "1", "1")
     return lines(id) == 0
+}
+
+fn test_the_customer_sees_what_was_calculated() -> Bool {
+    let id = anns_invoice()
+    add(id, "ann", "<b>Tea</b>", "3", "4.50")
+    let sheet = main.show_invoice(request(at(id), map()), "ann")
+    return sheet.status == 200 && text.contains(sheet.body, "€16.20") && text.contains(sheet.body, "&lt;b&gt;Tea&lt;/b&gt;")
+}
+
+// The form comes back with what is wrong, and with what was typed.
+fn test_a_wrong_line_is_explained() -> Bool {
+    let id = anns_invoice()
+    let typed = form_of(["what", "count", "price"], ["Green tea", "0", "4.50"])
+    let answer = main.add_line(request(at(id), typed), "ann")
+    return answer.status == 200 && text.contains(answer.body, "Green tea") && text.contains(answer.body, "aria-invalid") && lines(id) == 0
 }
 
 fn test_everybody_counts_their_own_invoices() -> Bool {

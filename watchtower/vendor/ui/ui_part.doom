@@ -47,7 +47,7 @@ pub fn words() -> Words {
         number: "Please write a number from #1 to #2.",
         email: "Please write an address such as ann@example.com.",
         date: "Please write a day such as 2026-12-30.",
-        months: "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec",
+        months: ui_text.ENGLISH,
         now: "just now",
         minute: "1 minute ago",
         minutes: "#1 minutes ago",

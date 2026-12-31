@@ -47,14 +47,15 @@ migrate "002 who writes the invoices" {
 }
 
 const MONTHS = 12
+const CURRENCIES = ["€", "$", "£", "CHF "]
 
 pub fn main() {}
 
 // Accounts
 
 // Around the forms that Doom makes for them.
-fn frame(title: Str, form: Html) -> Html {
-    return look.door(title, form, if title == "Sign in" { ui.link("/join", "Open an account") } else { ui.link("/", "Your invoices") })
+fn frame(page: account.Page, title: Str, form: Html) -> Html {
+    return look.door(title, form, if page == account.Page.SignIn { ui.link("/join", "Open an account") } else { ui.link("/", "Your invoices") })
 }
 
 fn account_form() -> ui.Form {
@@ -229,7 +230,7 @@ fn invoice_page(user: Str, id: Id, form: ui.Form) -> Answer {
     let body = [sheet(i, from, table)]
     if open {
         let paid = ui.confirm(ui.Look.Second, "paid", text.url("/invoices/{id}/paid"), "Mark as paid", "Is it paid?", "A paid invoice cannot be changed any more.")
-        body = push(push(body, ui.section("Add a line", [ui.show(form)])), ui.actions([paid]))
+        body = list.join(body, [ui.section("Add a line", [ui.show(form)]), ui.actions([paid])])
     }
     let site = look.site("/") with { user: user, account: "/login/account", path: [ui.to("/", "Invoices")] }
     return page(ui.view(site, i.title, body))
@@ -343,7 +344,7 @@ fn details_form(user: Str) -> ui.Form {
         ui.field("name", "Name on your invoices") with { most: 80, value: now.name },
         ui.field("address", "Address") with { value: now.address, required: false, fill: "street-address" },
         ui.field("bank", "How to pay you") with { value: now.bank, required: false, example: "The number of your account" },
-        ui.choice("currency", "Currency", [ui.option(sign, sign) for sign in ["€", "$", "£", "CHF "]]) with { value: now.currency }
+        ui.choice("currency", "Currency", [ui.option(sign, sign) for sign in CURRENCIES]) with { value: now.currency }
     ])
 }
 

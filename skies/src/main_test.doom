@@ -23,3 +23,13 @@ fn test_the_known_codes() -> Bool {
 }
 
 fn test_a_day_that_is_none_stays_as_it_is(date: Str) -> Bool { return time.parse(date) != none || main.weekday(date) == date }
+
+fn asking(query: Map[Str]) -> Request {
+    return Request { method: "GET", path: map(), query: query, form: map(), headers: map(), body: "" }
+}
+
+// Without a city there is nothing to ask the servers, and the page asks the visitor.
+fn test_the_first_page_asks_for_a_city() -> Bool {
+    let page = str(main.home(asking(map())))
+    return text.contains(page, "Where are you?") && page == str(main.home(asking(put(map(), "city", "  "))))
+}

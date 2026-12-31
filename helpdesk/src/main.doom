@@ -196,9 +196,7 @@ fn work_page(t: tickets.Ticket, user: Str, form: ui.Form, above: List[Html]) -> 
     if t.state == tickets.State.Closed { return page(ui.view(page, t.subject, [thread(t, true)])) }
     let more = [ui.post(ui.Look.Second, text.url("/desk/{t.id}/close"), "Close the ticket")]
     if input("model") != "" { more = push(more, ui.post(ui.Look.Second, text.url("/desk/{t.id}/suggestion"), "Suggest an answer")) }
-    let body = [thread(t, true)]
-    for part in above { body = push(body, part) }
-    return page(ui.view(page, t.subject, push(push(body, ui.show(form)), ui.actions(more))))
+    return page(ui.view(page, t.subject, list.join([thread(t, true)], list.join(above, [ui.show(form), ui.actions(more)]))))
 }
 
 // `aside`, because a model thinks for some seconds, and nobody else has to wait for that. Nothing is changed or sent here: a

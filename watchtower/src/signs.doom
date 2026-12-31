@@ -14,15 +14,17 @@ pub fn all() -> List[Sign] {
     ]
 }
 
+// How attackers write signs so that a filter does not see them, and what each means.
+const CODES = ["%25", "%", "%27", "'", "%20", " ", "%2e", ".", "%2f", "/", "%5c", "\\", "%3c", "<", "%3e", ">", "%3b", ";", "%28", "(", "%29", ")", "%22", "\"", "%3d", "=", "%7c", "|", "%24", "$", "%7b", "[", "%60", "`", "%26", "&"]
+
 // The address as the server understood it. Twice, because attackers encode twice to get past a filter.
 pub fn plain(s: Str) -> Str {
     let out = text.lower(s)
     for round in [1, 2] {
         if text.contains(out, "%") {
-            let codes = ["%25", "%", "%27", "'", "%20", " ", "%2e", ".", "%2f", "/", "%5c", "\\", "%3c", "<", "%3e", ">", "%3b", ";", "%28", "(", "%29", ")", "%22", "\"", "%3d", "=", "%7c", "|", "%24", "$", "%7b", "[", "%60", "`", "%26", "&"]
             let i = 0
-            while i < len(codes) {
-                out = text.replace(out, codes[i], codes[i + 1])
+            while i < len(CODES) {
+                out = text.replace(out, CODES[i], CODES[i + 1])
                 i = i + 2
             }
         }
@@ -31,14 +33,6 @@ pub fn plain(s: Str) -> Str {
 }
 
 pub fn found(address: Str) -> List[Sign] {
-    let seen = []
     let clear = plain(address)
-    for sign in all() {
-        let hit = false
-        for mark in sign.marks {
-            if text.contains(clear, mark) { hit = true }
-        }
-        if hit { seen = push(seen, sign) }
-    }
-    return seen
+    return [sign for sign in all() if any mark in sign.marks: text.contains(clear, mark)]
 }

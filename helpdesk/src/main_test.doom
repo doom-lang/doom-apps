@@ -23,8 +23,8 @@ fn state(t: tickets.Ticket) -> tickets.State { return (tickets.find(str(t.id)) ?
 fn test_a_ticket_has_a_first_message() -> Bool { return said(opened()) == 1 }
 
 fn test_an_empty_ticket_is_not_opened() -> Bool {
-    main.open_ticket(request("x", says("  ")), map())
-    return len(tickets.all()) == 0
+    let answer = main.open_ticket(request("x", says("  ")), map())
+    return answer.status == 200 && text.contains(answer.body, "aria-invalid") && len(tickets.all()) == 0
 }
 
 fn test_both_sides_can_write() -> Bool {
@@ -46,8 +46,7 @@ fn test_nobody_writes_to_a_closed_ticket() -> Bool {
 // A guessed link finds nothing, whatever it is.
 fn test_a_guess_finds_nothing(guess: Str) -> Bool {
     let t = opened()
-    main.write_back(request(guess, says("hello")), map())
-    return said(t) == 1
+    return main.follow(request(guess, map())).status == 404 && main.write_back(request(guess, says("hello")), map()).status == 404 && said(t) == 1
 }
 
 fn test_a_picture_is_kept_under_a_name_of_its_own() -> Bool {
@@ -60,8 +59,24 @@ fn test_a_picture_is_kept_under_a_name_of_its_own() -> Bool {
 // The first bytes of a page, with the name of a picture.
 fn test_a_page_is_no_picture() -> Bool {
     let t = opened()
-    main.write_back(request(str(t.id), says("Look")), put(map(), "photo", upload.sample("cat.png", "3c68746d6c3e")))
-    return said(t) == 1
+    let answer = main.write_back(request(str(t.id), says("Look")), put(map(), "photo", upload.sample("cat.png", "3c68746d6c3e")))
+    return said(t) == 1 && text.contains(answer.body, "This is no PNG, JPEG or WebP.")
+}
+
+fn test_a_script_in_a_ticket_stays_text() -> Bool {
+    let t = opened()
+    main.write_back(request(str(t.id), says("<script>steal()</script>")), map())
+    let mine = main.follow(request(str(t.id), map()))
+    let theirs = main.work(request(str(t.id), map()), "sue@example.com")
+    return all page in [mine.body, theirs.body]: text.contains(page, "&lt;script&gt;steal()") && !text.contains(page, "<script>steal")
+}
+
+// The visitor does not learn who of the staff wrote.
+fn test_a_visitor_sees_no_address_of_the_staff() -> Bool {
+    let t = opened()
+    main.answer(request(str(t.id), says("Unplug it.")), "sue@example.com")
+    let page = main.follow(request(str(t.id), map())).body
+    return text.contains(page, "Unplug it.") && !text.contains(page, "sue@")
 }
 
 fn test_the_disk_is_not_filled_with_tickets() -> Bool {

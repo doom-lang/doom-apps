@@ -81,6 +81,9 @@ pub fn main() {
         let token = clients.add(name)
         print("token of {name}: {token}")
     }
+    let file = log_file()
+    if !fs.exists("logs/{file}") { print("there is no {file} in logs/ yet") }
+    watch()
 }
 
 // The log
@@ -90,6 +93,7 @@ fn log_file() -> Str { return if input("file") == "" { "access.log" } else { inp
 pub fn watch() {
     let start = time.monotonic()
     let file = log_file()
+    if !fs.exists("logs/{file}") { return }
     let all = fs.lines("logs/{file}", 0)
     if len(all) == 0 { return }
     let from = store.place(file, all[0])
@@ -114,7 +118,7 @@ fn overview(req: Request, user: Str) -> Html {
     let all = store.suspects()
     let bad = [s for s in all if s.harmless == ""]
     let hours = store.day(total.last)
-    let until = time.format(total.last, "DD MMM YYYY, hh:mm")
+    let until = time.format(total.last, "d MMM YYYY, hh:mm")
     let kinds = [ui.point(k.name, k.count) for k in store.kinds()]
     let rows = [
         ui.row_at("suspect-{s.address}", [
@@ -123,7 +127,7 @@ fn overview(req: Request, user: Str) -> Html {
         for s in all
     ]
     let head = ui.head([ui.num("Points"), ui.col("Address"), ui.col("What they tried"), ui.num("Requests") with { phone: false }, ui.col("Last seen") with { phone: false }]) with {
-        empty: if total.lines == 0 { "The first look at the log comes ten seconds after the start." } else { "Nothing in this log looks like an attack." }
+        empty: if total.lines == 0 { "There is nothing in this log yet." } else { "Nothing in this log looks like an attack." }
     }
     return ui.view(look.site(user) with { lead: "The last 24 hours of the log, which ends {until}." }, "Who is at the gate?", [
         ui.grid(4, [
@@ -151,7 +155,7 @@ fn why_form(address: Str) -> ui.Form {
 
 fn missing(user: Str) -> Answer { return not_found(ui.problem(look.site(user), "Not found", "Nobody with this address attacked.")) }
 
-fn suspect(req: Request, user: Str) -> Answer {
+pub fn suspect(req: Request, user: Str) -> Answer {
     let address = req.path["address"] ?? ""
     return suspect_page(user, address, why_form(address))
 }

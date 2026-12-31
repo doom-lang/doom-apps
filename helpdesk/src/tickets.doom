@@ -17,6 +17,7 @@ struct Count { n: Int }
 // More would only be somebody who wants to fill the disk.
 pub const MOST_MESSAGES = 200
 const MOST_IN_A_MINUTE = 20
+const PICTURES = ["png", "jpg", "webp"]
 
 fn read(row: Row) -> Ticket {
     return Ticket { id: row.id, name: row.name, subject: row.subject, opened: row.opened, state: State.parse(row.state) ?? State.Waiting }
@@ -69,7 +70,7 @@ pub fn say(ticket: Id, by: Str, text: Str, picture: Str, now: Int) {
 // first bytes say what it is.
 pub fn keep(photo: Upload) -> Option[Str] {
     let kind = upload.kind(photo)
-    if !list.contains(["png", "jpg", "webp"], kind) { return none }
+    if !list.contains(PICTURES, kind) { return none }
     let id = id.new()
     return if upload.save(photo, "pictures/{id}.{kind}") { some("{id}.{kind}") } else { none }
 }

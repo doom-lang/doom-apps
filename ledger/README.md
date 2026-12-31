@@ -53,11 +53,11 @@ src/books.doom:105: error[B035]: this query uses the request but not who is sign
 build refused: no artifact was produced
 ```
 
-Or write `count: 0` in line 244 of `src/main.doom`:
+Or write `count: 0` in line 245 of `src/main.doom`:
 
 ```console
 $ doom build
-src/main.doom:244: error[B043]: this value never keeps the promise of its struct, 'count >= 1 && count <= 10000'
+src/main.doom:245: error[B043]: this value never keeps the promise of its struct, 'count >= 1 && count <= 10000'
 build refused: no artifact was produced
 ```
 

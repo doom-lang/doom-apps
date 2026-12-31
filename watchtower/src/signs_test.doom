@@ -2,10 +2,7 @@ module signs_test
 import signs
 
 fn is(address: Str, name: Str) -> Bool {
-    for sign in signs.found(address) {
-        if sign.name == name { return true }
-    }
-    return false
+    return any sign in signs.found(address): sign.name == name
 }
 
 fn test_injection_is_seen() -> Bool { return is("/item?id=1'%20OR%20'1'='1", "SQL injection") && is("/q?x=1+UNION+SELECT+name", "SQL injection") }
