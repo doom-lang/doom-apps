@@ -67,7 +67,7 @@ $ python attack.py
 ```
 
 It works on a copy, so your data stays as it is. If the apps already run on your computer, give the copies other ports:
-`python attack.py --ports 18081 18082 18084`. You need Python 3.
+`python attack.py --ports 18081 18082 18085`. You need Python 3.
 
 ## Run them
 
@@ -82,9 +82,22 @@ irm https://raw.githubusercontent.com/AnahatM/doom/main/install.ps1 | iex       
 | --- | --- | --- |
 | [Ledger](ledger) | `doom build`<br />`doom run ledger.doomed --db ledger.db` | <http://localhost:8081/> |
 | [Helpdesk](helpdesk#run-it) | `doom build`<br />`doom run helpdesk.doomed --db helpdesk.db --mail-folder mail --input owner=ann@example.com` | <http://localhost:8082/> |
-| [Watchtower](watchtower#run-it) | `doom build`<br />`doom run watchtower.doomed --db watchtower.db`, with two secrets | <http://localhost:8084/> |
+| [Watchtower](watchtower#run-it) | `doom build`<br />`doom run watchtower.doomed --db watchtower.db`, with two secrets | <http://localhost:8085/> |
 | [Pulse](pulse) | `doom build`<br />`doom run pulse.doomed --db pulse.db` | exit code 0 or 3 |
 | [Skies](skies) | `doom build`<br />`doom run skies.doomed` | <http://localhost:8083/> |
+
+### If a port is taken
+
+Another program on your computer may already use the port:
+
+```console
+$ doom run skies.doomed
+DOOMED[R050]: the server could not listen on this address and port, because another program does (execution stopped, fail-closed)
+```
+
+Choose another number, such as 9000, and write it in two places of the app: in `http.serve` in its `Doomfile`, and in
+`http.serve("...")` behind `needs` in `src/main.doom`. Then run `doom build` again. If you forget one of the two, it does not build,
+because the source may not take more than the `Doomfile` allows ([B011](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b011)).
 
 ## Test them
 

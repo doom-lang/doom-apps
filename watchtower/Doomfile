@@ -6,7 +6,7 @@ entry = "src/main.doom"
 # It reads logs and keeps numbers about them. It cannot change a log, and it cannot send one anywhere.
 [grants]
 db = true
-"http.serve" = ["8084"]
+"http.serve" = ["8085"]
 "fs.read" = ["logs/"]
 secrets = ["WATCH_PASSWORD", "TOKEN_KEY"]
 log = true

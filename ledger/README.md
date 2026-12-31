@@ -117,6 +117,8 @@ and only the sheet comes out. It fits a phone, too:
   <img src="../screenshots/ledger-codes.png" alt="The page that shows a picture to scan with an app for codes" width="520" />
 </p>
 
+If the port is taken, [choose another one](../README.md#if-a-port-is-taken).
+
 Test it with `doom test`.
 
 ## What is where

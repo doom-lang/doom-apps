@@ -2,7 +2,7 @@
 
 <p>
   <a href="https://github.com/AnahatM/doom"><img src="https://raw.githubusercontent.com/AnahatM/doom/main/docs/assets/judged.svg" alt="Judged by Doom" height="20" /></a>
-  <img src="https://img.shields.io/badge/may_touch-reads_logs/,_one_database,_port_8084,_two_secrets-b4ff00?style=flat-square&labelColor=04140b" alt="May read logs/, and touch one database, port 8084 and two secrets" />
+  <img src="https://img.shields.io/badge/may_touch-reads_logs/,_one_database,_port_8085,_two_secrets-b4ff00?style=flat-square&labelColor=04140b" alt="May read logs/, and touch one database, port 8085 and two secrets" />
 </p>
 
 **Reads the log of a web server while it grows, and says who attacked it, and how.** SQL and scripts in addresses, ways out of a folder,
@@ -21,7 +21,7 @@ of a log was written by a stranger, so all three have to survive the content.
 | --- | --- | --- | --- |
 | `every "10s" => watch` | Two of them run at once, and every line counts twice | A job never runs twice at the same time, and has a budget of steps | [R010](https://github.com/AnahatM/doom/blob/main/docs/errors.md#r010) |
 | `fs.lines("logs/{file}", from)` | `../../private.txt` | Nothing leads out of the folder, no name and no link | [R021](https://github.com/AnahatM/doom/blob/main/docs/errors.md#r021) |
-| `needs db, http.serve("8084"), fs.read("logs/")` | One careless library sends your log to its maker | There is no network. A line that wants one does not compile | [B010](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b010) |
+| `needs db, http.serve("8085"), fs.read("logs/")` | One careless library sends your log to its maker | There is no network. A line that wants one does not compile | [B010](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b010) |
 | `ui.code(e.page)` | You open the page, and the script of the attacker runs | Escaped | [B021](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b021) |
 | `pub fn read(line: Str) -> Option[Hit] {` | A broken line ends the program, or an empty result goes on | Who calls it has to say what happens with `none` | [B040](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b040) |
 | `Sign { name: "SQL injection", points: 10,` | Reading signs of attacks, a module does something else as well | The module `signs` asks for nothing, so it can only calculate | [B010](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b010) |
@@ -33,11 +33,11 @@ of a log was written by a stranger, so all three have to survive the content.
 Ask for the suspects without a token:
 
 ```console
-$ curl -s http://localhost:8084/api/suspects
+$ curl -s http://localhost:8085/api/suspects
 403 Forbidden
 ```
 
-Attack your own log, and look at yourself ten seconds later at <http://localhost:8084/>. The script stays text:
+Attack your own log, and look at yourself ten seconds later at <http://localhost:8085/>. The script stays text:
 
 ```console
 $ echo '203.0.113.5 - - [31/Dec/2026:00:00:01 +0000] "GET /search?q=<script>steal()</script> HTTP/1.1" 200 12 "-" "x"' >> logs/access.log
@@ -76,17 +76,19 @@ doom run watchtower.doomed --db watchtower.db --input client=agent
 ```console
 the account 'watch' is ready
 token of agent: 1fd78c9db8f5661352c80e038df309fb8f7caac09e621d328f60c8c9c3a550c9
-serving http://127.0.0.1:8084
+serving http://127.0.0.1:8085
 log {"message":"read 940 lines in 52 ms","module":"main","time":1798703574509}
 ```
 
-Open <http://localhost:8084/> as `watch` with that password. `logs/access.log` is made up, with addresses that belong to nobody. Put a
+Open <http://localhost:8085/> as `watch` with that password. `logs/access.log` is made up, with addresses that belong to nobody. Put a
 log of your own server next to it, in the usual format of Apache and nginx, and start with `--input file=NAME`. A log that is replaced
 by a new one, as `logrotate` does, is read from its beginning.
 
 <img src="../screenshots/watchtower-phone.png" alt="The overview on a phone" width="300" />
 
 What counts as a sign of an attack is in [`src/signs.doom`](src/signs.doom). It is a short list and will miss what is new.
+
+If the port is taken, [choose another one](../README.md#if-a-port-is-taken).
 
 Test it with `doom test`.
 
@@ -95,12 +97,12 @@ Test it with `doom test`.
 `--input client=NAME` shows a token once. The database only keeps a keyed hash of it.
 
 ```console
-$ curl -s -H "Authorization: Bearer $TOKEN" http://localhost:8084/api/suspects/203.0.113.12
+$ curl -s -H "Authorization: Bearer $TOKEN" http://localhost:8085/api/suspects/203.0.113.12
 {"address":"203.0.113.12","examples":["/login"],"harmless":null,"points":10,"requests":25,"tried":["guessing passwords"]}
 ```
 
 `doom api` wrote [`openapi.json`](openapi.json) from the source, with every field and every status. For an agent, add the server
-`http://localhost:8084/mcp` with the header `Authorization: Bearer TOKEN`:
+`http://localhost:8085/mcp` with the header `Authorization: Bearer TOKEN`:
 
 | Tool | |
 | --- | --- |
@@ -127,7 +129,7 @@ three tools.
 ```toml
 [grants]
 db = true
-"http.serve" = ["8084"]
+"http.serve" = ["8085"]
 "fs.read" = ["logs/"]
 secrets = ["WATCH_PASSWORD", "TOKEN_KEY"]
 log = true
@@ -143,7 +145,7 @@ fuel = 200000000
 | | |
 | --- | --- |
 | `db = true` | its own database, the file after `--db` |
-| `"http.serve" = ["8084"]` | one port, on this computer only unless you say otherwise |
+| `"http.serve" = ["8085"]` | one port, on this computer only unless you say otherwise |
 | `"fs.read" = ["logs/"]` | one folder to read. It cannot change the logs |
 | `secrets` | two, from the environment. They are in no file |
 | `fuel = 200000000` | a hundred times the usual, because logs are long |

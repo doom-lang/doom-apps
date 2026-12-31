@@ -74,6 +74,8 @@ Open <http://localhost:8083/>. It needs no key and no account. There is more tha
 It is dark for whoever has a dark computer. Pull the plug, and it goes on: the page says that there is no such city, or that the
 service does not answer.
 
+If the port is taken, [choose another one](../README.md#if-a-port-is-taken).
+
 Test it with `doom test`. A test reaches no server, so it works on a train as well.
 
 ## Its Doomfile

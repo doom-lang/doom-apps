@@ -7,7 +7,7 @@ import look
 import signs
 import store
 import ui
-needs db, http.serve("8084"), fs.read("logs/"), secrets("WATCH_PASSWORD"), log
+needs db, http.serve("8085"), fs.read("logs/"), secrets("WATCH_PASSWORD"), log
 
 login "/login" accounts => frame
 

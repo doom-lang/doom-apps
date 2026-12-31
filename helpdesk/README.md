@@ -103,6 +103,8 @@ The first person on the desk is `owner`, and there is no password to begin with.
 Without `--mail-folder`, mails go to the server that stands in the source and in the `Doomfile`: put yours there, instead of
 `smtp.example.com`, and your address after `login`. [Accounts and mail](https://github.com/AnahatM/doom/blob/main/docs/accounts.md) explains it.
 
+If the port is taken, [choose another one](../README.md#if-a-port-is-taken).
+
 Test it with `doom test`.
 
 ## A model that helps

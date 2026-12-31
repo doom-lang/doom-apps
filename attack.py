@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Attacks the apps, from outside and from inside, and says what happened.
 
-    python attack.py [--doom PATH] [--ports 8081 8082 8084]
+    python attack.py [--doom PATH] [--ports 8081 8082 8085]
 
 1. From outside: starts Ledger, Helpdesk and Watchtower with empty databases and sends what an attacker would send.
 2. From inside: plants a well-known mistake in the source, one at a time, and tries to build it.
@@ -281,7 +281,7 @@ def after(doom, work):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--doom", default=shutil.which("doom") or os.path.join(HERE, "..", "doom-lang", "target", "release", "doom" + (".exe" if os.name == "nt" else "")))
-    ap.add_argument("--ports", nargs=3, type=int, default=(8081, 8082, 8084), metavar=("LEDGER", "HELPDESK", "WATCHTOWER"))
+    ap.add_argument("--ports", nargs=3, type=int, default=(8081, 8082, 8085), metavar=("LEDGER", "HELPDESK", "WATCHTOWER"))
     given = ap.parse_args()
     doom, ports = os.path.abspath(given.doom), dict(zip(("ledger", "helpdesk", "watchtower"), given.ports))
     if not os.path.exists(doom): sys.exit("doom was not found; give its place with --doom")
@@ -289,7 +289,7 @@ def main():
     threading.Thread(target=model.serve_forever, daemon=True).start()
     apps = [("ledger", "8081", ledger, (), {}),
             ("helpdesk", "8082", helpdesk, ("--input", "owner=ann@example.com", "--input", "model=stand-in", "--mail-folder", "mail"), {}),
-            ("watchtower", "8084", watchtower, ("--input", "client=agent"), {"DOOM_SECRET_WATCH_PASSWORD": LONG, "DOOM_SECRET_TOKEN_KEY": KEY})]
+            ("watchtower", "8085", watchtower, ("--input", "client=agent"), {"DOOM_SECRET_WATCH_PASSWORD": LONG, "DOOM_SECRET_TOKEN_KEY": KEY})]
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
         for app, usual, *_ in apps:
             folder = os.path.join(work, app)
