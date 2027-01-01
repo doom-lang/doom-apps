@@ -1,7 +1,7 @@
 # Ledger
 
 <p>
-  <a href="https://github.com/AnahatM/doom"><img src="https://raw.githubusercontent.com/AnahatM/doom/main/docs/assets/judged.svg" alt="Judged by Doom" height="20" /></a>
+  <a href="https://github.com/doom-lang/doom"><img src="https://raw.githubusercontent.com/doom-lang/doom/main/docs/assets/judged.svg" alt="Judged by Doom" height="20" /></a>
   <img src="https://img.shields.io/badge/may_touch-one_database,_one_folder,_port_8081-b4ff00?style=flat-square&labelColor=04140b" alt="May touch one database, one folder and port 8081" />
 </p>
 
@@ -18,14 +18,14 @@ you. Everybody sees only their own books, because the program does not compile o
 
 | The line in the source | In another language | In Doom | Rule |
 | --- | --- | --- | --- |
-| `login "/login" accounts second_factor => frame` | Weeks of work: sessions, resets, codes, and one mistake in them is enough | Names, passwords, codes from an app, recovery codes and sessions are part of the language | [B034](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b034) |
-| `route GET "/invoices/{invoice}" login live => show_invoice` | One forgotten check, and the page is open to everybody | A route has to say who may use it | [B001](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b001) |
-| `WHERE id = {id} AND owner = {owner} AND paid IS NULL` | Without the owner, Bob changes the address and adds a line to the invoice of Ann | Without the owner there is no program | [B035](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b035) |
-| `VALUES ({id}, {owner}, {name}, {email})` | Text glued into SQL, and `'); DROP TABLE customers; --` is a customer | It looks glued, and is bound as a value | [B020](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b020) |
-| `invoices (id TEXT PRIMARY KEY` | Invoice 17 tells everybody that there are 16 more | The key is a random `Id`. A numbered one does not compile | [B042](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b042) |
-| `route POST "/invoices/{invoice}/paid" login live => mark_paid` | As a GET, a picture on another site marks your invoices as paid | A GET that changes something does not compile, and a POST of another site gets a 403 | [B012](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b012) |
-| `keeps cents >= 0 && cents <= 1000000` | A negative price turns an invoice into a refund | There is no such line, not in the program and not in a row of the database | [R043](https://github.com/AnahatM/doom/blob/main/docs/errors.md#r043) |
-| `route POST "/leave" login fresh "5m" => leave` | Somebody finds your laptop open, and your books are gone | For what cannot be undone, Doom asks for the password again | [fresh](https://github.com/AnahatM/doom/blob/main/docs/accounts.md#the-words) |
+| `login "/login" accounts second_factor => frame` | Weeks of work: sessions, resets, codes, and one mistake in them is enough | Names, passwords, codes from an app, recovery codes and sessions are part of the language | [B034](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b034) |
+| `route GET "/invoices/{invoice}" login live => show_invoice` | One forgotten check, and the page is open to everybody | A route has to say who may use it | [B001](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b001) |
+| `WHERE id = {id} AND owner = {owner} AND paid IS NULL` | Without the owner, Bob changes the address and adds a line to the invoice of Ann | Without the owner there is no program | [B035](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b035) |
+| `VALUES ({id}, {owner}, {name}, {email})` | Text glued into SQL, and `'); DROP TABLE customers; --` is a customer | It looks glued, and is bound as a value | [B020](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b020) |
+| `invoices (id TEXT PRIMARY KEY` | Invoice 17 tells everybody that there are 16 more | The key is a random `Id`. A numbered one does not compile | [B042](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b042) |
+| `route POST "/invoices/{invoice}/paid" login live => mark_paid` | As a GET, a picture on another site marks your invoices as paid | A GET that changes something does not compile, and a POST of another site gets a 403 | [B012](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b012) |
+| `keeps cents >= 0 && cents <= 1000000` | A negative price turns an invoice into a refund | There is no such line, not in the program and not in a row of the database | [R043](https://github.com/doom-lang/doom/blob/main/docs/errors.md#r043) |
+| `route POST "/leave" login fresh "5m" => leave` | Somebody finds your laptop open, and your books are gone | For what cannot be undone, Doom asks for the password again | [fresh](https://github.com/doom-lang/doom/blob/main/docs/accounts.md#the-words) |
 
 ## Try to break it
 
@@ -150,8 +150,8 @@ db = false
 | `"http.serve" = ["8081"]` | one port, on this computer only unless you say otherwise |
 | `"fs.read"`, `"fs.write"` | one folder, for the table that your tax adviser gets |
 | `[grants.module.money]` | the module that calculates gets less than the app: not even the database |
-| `[dependencies.ui]` | the [library for pages](https://github.com/AnahatM/doom/blob/main/docs/ui.md) that comes with Doom, pinned by its hash, and with no rights at all |
+| `[dependencies.ui]` | the [library for pages](https://github.com/doom-lang/doom/blob/main/docs/ui.md) that comes with Doom, pinned by its hash, and with no rights at all |
 
 No other servers, no programs, no secrets.
 
-[All five apps](../README.md) · [Doom](https://github.com/AnahatM/doom) · [Every error code](https://github.com/AnahatM/doom/blob/main/docs/errors.md)
+[All five apps](../README.md) · [Doom](https://github.com/doom-lang/doom) · [Every error code](https://github.com/doom-lang/doom/blob/main/docs/errors.md)

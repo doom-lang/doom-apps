@@ -1,7 +1,7 @@
 # Watchtower
 
 <p>
-  <a href="https://github.com/AnahatM/doom"><img src="https://raw.githubusercontent.com/AnahatM/doom/main/docs/assets/judged.svg" alt="Judged by Doom" height="20" /></a>
+  <a href="https://github.com/doom-lang/doom"><img src="https://raw.githubusercontent.com/doom-lang/doom/main/docs/assets/judged.svg" alt="Judged by Doom" height="20" /></a>
   <img src="https://img.shields.io/badge/may_touch-reads_logs/,_one_database,_port_8085,_two_secrets-b4ff00?style=flat-square&labelColor=04140b" alt="May read logs/, and touch one database, port 8085 and two secrets" />
 </p>
 
@@ -19,14 +19,14 @@ of a log was written by a stranger, so all three have to survive the content.
 
 | The line in the source | In another language | In Doom | Rule |
 | --- | --- | --- | --- |
-| `every "10s" => watch` | Two of them run at once, and every line counts twice | A job never runs twice at the same time, and has a budget of steps | [R010](https://github.com/AnahatM/doom/blob/main/docs/errors.md#r010) |
-| `fs.lines("logs/{file}", from)` | `../../private.txt` | Nothing leads out of the folder, no name and no link | [R021](https://github.com/AnahatM/doom/blob/main/docs/errors.md#r021) |
-| `needs db, http.serve("8085"), fs.read("logs/")` | One careless library sends your log to its maker | There is no network. A line that wants one does not compile | [B010](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b010) |
-| `ui.code(e.page)` | You open the page, and the script of the attacker runs | Escaped | [B021](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b021) |
-| `pub fn read(line: Str) -> Option[Hit] {` | A broken line ends the program, or an empty result goes on | Who calls it has to say what happens with `none` | [B040](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b040) |
-| `Sign { name: "SQL injection", points: 10,` | Reading signs of attacks, a module does something else as well | The module `signs` asks for nothing, so it can only calculate | [B010](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b010) |
-| `tool find_suspects guard(client) shared reads => find_suspects` | An agent calls what is said to read, and it deletes | What says `reads` and changes something does not compile | [B012](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b012) |
-| `secret("WATCH_PASSWORD")` | The password is in the source, or ends up on an error page | A secret on a page, in a table or on the network does not compile | [B030](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b030) |
+| `every "10s" => watch` | Two of them run at once, and every line counts twice | A job never runs twice at the same time, and has a budget of steps | [R010](https://github.com/doom-lang/doom/blob/main/docs/errors.md#r010) |
+| `fs.lines("logs/{file}", from)` | `../../private.txt` | Nothing leads out of the folder, no name and no link | [R021](https://github.com/doom-lang/doom/blob/main/docs/errors.md#r021) |
+| `needs db, http.serve("8085"), fs.read("logs/")` | One careless library sends your log to its maker | There is no network. A line that wants one does not compile | [B010](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b010) |
+| `ui.code(e.page)` | You open the page, and the script of the attacker runs | Escaped | [B021](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b021) |
+| `pub fn read(line: Str) -> Option[Hit] {` | A broken line ends the program, or an empty result goes on | Who calls it has to say what happens with `none` | [B040](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b040) |
+| `Sign { name: "SQL injection", points: 10,` | Reading signs of attacks, a module does something else as well | The module `signs` asks for nothing, so it can only calculate | [B010](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b010) |
+| `tool find_suspects guard(client) shared reads => find_suspects` | An agent calls what is said to read, and it deletes | What says `reads` and changes something does not compile | [B012](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b012) |
+| `secret("WATCH_PASSWORD")` | The password is in the source, or ends up on an error page | A secret on a page, in a table or on the network does not compile | [B030](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b030) |
 
 ## Try to break it
 
@@ -156,8 +156,8 @@ fuel = 200000000
 | `"fs.read" = ["logs/"]` | one folder to read. It cannot change the logs |
 | `secrets` | two, from the environment. They are in no file |
 | `fuel = 200000000` | a hundred times the usual, because logs are long |
-| `[dependencies.ui]` | the [library for pages](https://github.com/AnahatM/doom/blob/main/docs/ui.md) that comes with Doom, pinned by its hash, and with no rights at all |
+| `[dependencies.ui]` | the [library for pages](https://github.com/doom-lang/doom/blob/main/docs/ui.md) that comes with Doom, pinned by its hash, and with no rights at all |
 
 No other servers, no programs, and no right to write a file.
 
-[All five apps](../README.md) · [Doom](https://github.com/AnahatM/doom) · [Every error code](https://github.com/AnahatM/doom/blob/main/docs/errors.md)
+[All five apps](../README.md) · [Doom](https://github.com/doom-lang/doom) · [Every error code](https://github.com/doom-lang/doom/blob/main/docs/errors.md)

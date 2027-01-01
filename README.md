@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AnahatM/doom"><img src="https://raw.githubusercontent.com/AnahatM/doom/main/docs/assets/judged.svg" alt="Judged by Doom" height="20" /></a>
+  <a href="https://github.com/doom-lang/doom"><img src="https://raw.githubusercontent.com/doom-lang/doom/main/docs/assets/judged.svg" alt="Judged by Doom" height="20" /></a>
   <img src="https://img.shields.io/badge/attacks_stopped-58_of_58-b4ff00?style=flat-square&labelColor=04140b" alt="58 of 58 attacks stopped" />
   <img src="https://img.shields.io/badge/apps-5-b4ff00?style=flat-square&labelColor=04140b" alt="Five apps" />
   <img src="https://img.shields.io/badge/Doom-0.2-b4ff00?style=flat-square&labelColor=04140b" alt="For Doom 0.2" />
@@ -12,12 +12,12 @@
 
 <p align="center">
   <a href="https://doom-lang.com/"><img src="https://img.shields.io/badge/Try_Doom_in_your_browser-b4ff00?style=for-the-badge" alt="Try Doom in your browser" /></a>
-  <a href="https://github.com/AnahatM/doom"><img src="https://img.shields.io/badge/The_language-2f8034?style=for-the-badge" alt="The language" /></a>
+  <a href="https://github.com/doom-lang/doom"><img src="https://img.shields.io/badge/The_language-2f8034?style=for-the-badge" alt="The language" /></a>
   <a href="#run-them"><img src="https://img.shields.io/badge/Run_them-1d4f27?style=for-the-badge" alt="Run them" /></a>
   <a href="#attack-them"><img src="https://img.shields.io/badge/Attack_them-04140b?style=for-the-badge" alt="Attack them" /></a>
 </p>
 
-**Five working programs in [Doom](https://github.com/AnahatM/doom), a programming language with built-in security, and a script that
+**Five working programs in [Doom](https://github.com/doom-lang/doom), a programming language with built-in security, and a script that
 attacks them.** Accounts, money, files of strangers, live pages, tools for AI agents: the places where programs usually break. About 1,800
 lines together, without the tests. All they build on comes with Doom.
 
@@ -74,8 +74,8 @@ It works on a copy, so your data stays as it is. If the apps already run on your
 You need `doom` on your path:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/AnahatM/doom/main/install.sh | sh    # macOS and Linux
-irm https://raw.githubusercontent.com/AnahatM/doom/main/install.ps1 | iex         # Windows, in PowerShell
+curl -fsSL https://raw.githubusercontent.com/doom-lang/doom/main/install.sh | sh    # macOS and Linux
+irm https://raw.githubusercontent.com/doom-lang/doom/main/install.ps1 | iex         # Windows, in PowerShell
 ```
 
 | App | Commands, in its folder | Then |
@@ -97,7 +97,7 @@ DOOMED[R050]: the server could not listen on this address and port, because anot
 
 Choose another number, such as 9000, and write it in two places of the app: in `http.serve` in its `Doomfile`, and in
 `http.serve("...")` behind `needs` in `src/main.doom`. Then run `doom build` again. If you forget one of the two, it does not build,
-because the source may not take more than the `Doomfile` allows ([B011](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b011)).
+because the source may not take more than the `Doomfile` allows ([B011](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b011)).
 
 ## Test them
 
@@ -116,7 +116,7 @@ a test.
 | | |
 | --- | --- |
 | [`ledger`](ledger) [`helpdesk`](helpdesk) [`watchtower`](watchtower) [`pulse`](pulse) [`skies`](skies) | the apps |
-| `vendor/ui` in four of them | [the library for pages](https://github.com/AnahatM/doom/blob/main/docs/ui.md) that comes with Doom: layout, forms, tables and charts. The `Doomfile` pins its hash, and a changed copy does not build ([B015](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b015)). Colours and type of each app are in its `src/look.doom` |
+| `vendor/ui` in four of them | [the library for pages](https://github.com/doom-lang/doom/blob/main/docs/ui.md) that comes with Doom: layout, forms, tables and charts. The `Doomfile` pins its hash, and a changed copy does not build ([B015](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b015)). Colours and type of each app are in its `src/look.doom` |
 | [`attack.py`](attack.py) | the attacks |
 | [`art`](art) | what draws the pictures and takes the screenshots |
 

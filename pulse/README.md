@@ -1,7 +1,7 @@
 # Pulse
 
 <p>
-  <a href="https://github.com/AnahatM/doom"><img src="https://raw.githubusercontent.com/AnahatM/doom/main/docs/assets/judged.svg" alt="Judged by Doom" height="20" /></a>
+  <a href="https://github.com/doom-lang/doom"><img src="https://raw.githubusercontent.com/doom-lang/doom/main/docs/assets/judged.svg" alt="Judged by Doom" height="20" /></a>
   <img src="https://img.shields.io/badge/may_touch-three_servers,_one_database-b4ff00?style=flat-square&labelColor=04140b" alt="May touch three servers and one database" />
 </p>
 
@@ -20,12 +20,12 @@ In the second run, Pulse was told to expect another word on the page of GitHub.
 
 | The line in the source | In another language | In Doom | Rule |
 | --- | --- | --- | --- |
-| `http.try_get("https://github.com/about")` | An address from outside lets a stranger look into your own network | The address stands in the source, and nothing else can pick the server | [B020](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b020) |
-| `needs db, net("https://github.com")` | Any line of any library may call any server | Three servers, and every other one does not compile | [B011](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b011) |
-| `enum Site { GitHub, Rust, Portfolio }` | A fourth site is added, and nobody notices that it is never asked | A `match` without an arm for it does not compile | [B040](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b040) |
-| `let answer = fetch(site) else` | An exception that nobody caught, or one that somebody caught and forgot | `fetch` gives an `Option`, and the program has to say what happens without an answer | [B040](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b040) |
-| `ensures list.contains(took, result)` | The usual time is an average, and one bad night moves it | What is usual is a time that was really measured, the one in the middle | [R043](https://github.com/AnahatM/doom/blob/main/docs/errors.md#r043) |
-| `requires down == 0` | The script prints an error and ends with 0, and the build goes on | The program ends with exit code 3 | [R042](https://github.com/AnahatM/doom/blob/main/docs/errors.md#r042) |
+| `http.try_get("https://github.com/about")` | An address from outside lets a stranger look into your own network | The address stands in the source, and nothing else can pick the server | [B020](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b020) |
+| `needs db, net("https://github.com")` | Any line of any library may call any server | Three servers, and every other one does not compile | [B011](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b011) |
+| `enum Site { GitHub, Rust, Portfolio }` | A fourth site is added, and nobody notices that it is never asked | A `match` without an arm for it does not compile | [B040](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b040) |
+| `let answer = fetch(site) else` | An exception that nobody caught, or one that somebody caught and forgot | `fetch` gives an `Option`, and the program has to say what happens without an answer | [B040](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b040) |
+| `ensures list.contains(took, result)` | The usual time is an average, and one bad night moves it | What is usual is a time that was really measured, the one in the middle | [R043](https://github.com/doom-lang/doom/blob/main/docs/errors.md#r043) |
+| `requires down == 0` | The script prints an error and ends with 0, and the build goes on | The program ends with exit code 3 | [R042](https://github.com/doom-lang/doom/blob/main/docs/errors.md#r042) |
 
 ## Try to break it
 
@@ -76,4 +76,4 @@ db = true
 
 No files, no port, no programs, no secrets, no libraries.
 
-[All five apps](../README.md) · [Doom](https://github.com/AnahatM/doom) · [Every error code](https://github.com/AnahatM/doom/blob/main/docs/errors.md)
+[All five apps](../README.md) · [Doom](https://github.com/doom-lang/doom) · [Every error code](https://github.com/doom-lang/doom/blob/main/docs/errors.md)

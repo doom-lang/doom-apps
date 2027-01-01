@@ -1,7 +1,7 @@
 # Helpdesk
 
 <p>
-  <a href="https://github.com/AnahatM/doom"><img src="https://raw.githubusercontent.com/AnahatM/doom/main/docs/assets/judged.svg" alt="Judged by Doom" height="20" /></a>
+  <a href="https://github.com/doom-lang/doom"><img src="https://raw.githubusercontent.com/doom-lang/doom/main/docs/assets/judged.svg" alt="Judged by Doom" height="20" /></a>
   <img src="https://img.shields.io/badge/may_touch-one_database,_one_folder,_port_8082,_one_mail_server,_a_model_on_this_computer-b4ff00?style=flat-square&labelColor=04140b" alt="May touch one database, one folder, port 8082, one mail server and a model on this computer" />
 </p>
 
@@ -18,14 +18,14 @@ the answer appears on the page of the visitor. The link is the key: it holds a r
 
 | The line in the source | In another language | In Doom | Rule |
 | --- | --- | --- | --- |
-| `if !account.invite(address) { return false }` | Everybody shares one password, or anybody can join | Only somebody on the desk invites. The link in the mail works once, and a visitor cannot make the app write to an address of their choice | [B031](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b031) |
-| `let id = id.new()` | Ticket 41 is yours, so ticket 40 is worth a look | 122 random bits. Numbered tickets do not compile | [B042](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b042) |
-| `let id = id.parse(id) else { return none }` | Whatever stands in the address goes to the database | What is no `Id` never gets there | [B040](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b040) |
-| `VALUES ({id}, {ticket}, {by}, {text}, {now}, {picture})` | `'); DROP TABLE tickets; --` | It looks glued, and is bound as a value | [B020](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b020) |
-| `let kind = upload.kind(photo)` | A page with a script comes in as `cat.png` and is served as a page | The first bytes say what a file is, and it gets a name of its own | [R021](https://github.com/AnahatM/doom/blob/main/docs/errors.md#r021) |
-| `let body = ui.typed(m.text)` | The staff opens a ticket, and the script of a stranger runs in their browser | Escaped, and no page runs a script but the one of Doom | [B021](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b021) |
-| `route GET "/desk/{ticket}" login shared live "10s" => work` | Nobody remembers if every colleague was meant to see this | Everybody who is signed in sees every ticket, and the route has to say `shared` | [B035](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b035) |
-| `personal.share(text.join(lines, "\n\n"))` | What customers wrote ends up at an AI company, and nobody noticed when it began | A text about a person goes to a model only where the source says so | [B045](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b045) |
+| `if !account.invite(address) { return false }` | Everybody shares one password, or anybody can join | Only somebody on the desk invites. The link in the mail works once, and a visitor cannot make the app write to an address of their choice | [B031](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b031) |
+| `let id = id.new()` | Ticket 41 is yours, so ticket 40 is worth a look | 122 random bits. Numbered tickets do not compile | [B042](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b042) |
+| `let id = id.parse(id) else { return none }` | Whatever stands in the address goes to the database | What is no `Id` never gets there | [B040](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b040) |
+| `VALUES ({id}, {ticket}, {by}, {text}, {now}, {picture})` | `'); DROP TABLE tickets; --` | It looks glued, and is bound as a value | [B020](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b020) |
+| `let kind = upload.kind(photo)` | A page with a script comes in as `cat.png` and is served as a page | The first bytes say what a file is, and it gets a name of its own | [R021](https://github.com/doom-lang/doom/blob/main/docs/errors.md#r021) |
+| `let body = ui.typed(m.text)` | The staff opens a ticket, and the script of a stranger runs in their browser | Escaped, and no page runs a script but the one of Doom | [B021](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b021) |
+| `route GET "/desk/{ticket}" login shared live "10s" => work` | Nobody remembers if every colleague was meant to see this | Everybody who is signed in sees every ticket, and the route has to say `shared` | [B035](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b035) |
+| `personal.share(text.join(lines, "\n\n"))` | What customers wrote ends up at an AI company, and nobody noticed when it began | A text about a person goes to a model only where the source says so | [B045](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b045) |
 
 ## Try to break it
 
@@ -101,7 +101,7 @@ The first person on the desk is `owner`, and there is no password to begin with.
 </p>
 
 Without `--mail-folder`, mails go to the server that stands in the source and in the `Doomfile`: put yours there, instead of
-`smtp.example.com`, and your address after `login`. [Accounts and mail](https://github.com/AnahatM/doom/blob/main/docs/accounts.md) explains it.
+`smtp.example.com`, and your address after `login`. [Accounts and mail](https://github.com/doom-lang/doom/blob/main/docs/accounts.md) explains it.
 
 If the port is taken, [choose another one](../README.md#if-a-port-is-taken).
 
@@ -147,8 +147,8 @@ log = true
 | `net = ["http://127.0.0.1:11434"]` | a model on this computer, and only the module `suggest` may ask it |
 | `log = true` | lines such as "a new ticket" |
 | `[dependencies.chat]` | puts questions to a model into words. It cannot send them |
-| `[dependencies.ui]` | the [library for pages](https://github.com/AnahatM/doom/blob/main/docs/ui.md) that comes with Doom, pinned by its hash, and with no rights at all |
+| `[dependencies.ui]` | the [library for pages](https://github.com/doom-lang/doom/blob/main/docs/ui.md) that comes with Doom, pinned by its hash, and with no rights at all |
 
 No programs, no secrets, and no server of anybody else.
 
-[All five apps](../README.md) · [Doom](https://github.com/AnahatM/doom) · [Every error code](https://github.com/AnahatM/doom/blob/main/docs/errors.md)
+[All five apps](../README.md) · [Doom](https://github.com/doom-lang/doom) · [Every error code](https://github.com/doom-lang/doom/blob/main/docs/errors.md)

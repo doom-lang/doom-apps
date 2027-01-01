@@ -1,7 +1,7 @@
 # Skies
 
 <p>
-  <a href="https://github.com/AnahatM/doom"><img src="https://raw.githubusercontent.com/AnahatM/doom/main/docs/assets/judged.svg" alt="Judged by Doom" height="20" /></a>
+  <a href="https://github.com/doom-lang/doom"><img src="https://raw.githubusercontent.com/doom-lang/doom/main/docs/assets/judged.svg" alt="Judged by Doom" height="20" /></a>
   <img src="https://img.shields.io/badge/may_touch-two_servers,_pictures/,_port_8083-b4ff00?style=flat-square&labelColor=04140b" alt="May touch two servers, the folder pictures/ and port 8083" />
 </p>
 
@@ -18,12 +18,12 @@ second one for the forecast. Both are strangers, like everybody who types a city
 
 | The line in the source | In another language | In Doom | Rule |
 | --- | --- | --- | --- |
-| `let city = ui.value(form, "city")` | Nothing was typed, or a novel, and the program works with it | The form checks its own fields, and says beside each what is wrong | [B040](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b040) |
-| `api.open-meteo.com/v1/search?name={city}&count=5` | `Lisbon&count=100` adds a parameter of the visitor | Percent-encoded. What is typed stays inside the name | [B020](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b020) |
-| `net("https://geocoding-api.open-meteo.com")` | A changed address sends the visitors to another server | Two servers. Every other one does not compile | [B011](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b011) |
-| `json.read[Forecast](answer.body)` | A field is missing, and the page is an error | What does not fit is `none`, and the page says so | [B040](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b040) |
-| `return match sky { Clear => "Clear",` | A new kind of weather, and the page has a hole | A kind without a word or without a picture does not compile | [B040](https://github.com/AnahatM/doom/blob/main/docs/errors.md#b040) |
-| `return file("pictures/{name}")` | `../Doomfile` | Nothing leads out of the folder, and only pictures and other harmless kinds of file are sent | [R021](https://github.com/AnahatM/doom/blob/main/docs/errors.md#r021) |
+| `let city = ui.value(form, "city")` | Nothing was typed, or a novel, and the program works with it | The form checks its own fields, and says beside each what is wrong | [B040](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b040) |
+| `api.open-meteo.com/v1/search?name={city}&count=5` | `Lisbon&count=100` adds a parameter of the visitor | Percent-encoded. What is typed stays inside the name | [B020](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b020) |
+| `net("https://geocoding-api.open-meteo.com")` | A changed address sends the visitors to another server | Two servers. Every other one does not compile | [B011](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b011) |
+| `json.read[Forecast](answer.body)` | A field is missing, and the page is an error | What does not fit is `none`, and the page says so | [B040](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b040) |
+| `return match sky { Clear => "Clear",` | A new kind of weather, and the page has a hole | A kind without a word or without a picture does not compile | [B040](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b040) |
+| `return file("pictures/{name}")` | `../Doomfile` | Nothing leads out of the folder, and only pictures and other harmless kinds of file are sent | [R021](https://github.com/doom-lang/doom/blob/main/docs/errors.md#r021) |
 
 ## Try to break it
 
@@ -92,10 +92,10 @@ net = ["https://geocoding-api.open-meteo.com", "https://api.open-meteo.com"]
 | `"http.serve" = ["8083"]` | one port, on this computer only unless you say otherwise |
 | `net` | two servers, only with HTTPS |
 | `"fs.read" = ["pictures/"]` | one folder to read |
-| `[dependencies.ui]` | the [library for pages](https://github.com/AnahatM/doom/blob/main/docs/ui.md) that comes with Doom, pinned by its hash, and with no rights at all |
+| `[dependencies.ui]` | the [library for pages](https://github.com/doom-lang/doom/blob/main/docs/ui.md) that comes with Doom, pinned by its hash, and with no rights at all |
 
 No database, no programs, no secrets. It keeps nothing about its visitors.
 
 Weather data by [Open-Meteo.com](https://open-meteo.com/).
 
-[All five apps](../README.md) · [Doom](https://github.com/AnahatM/doom) · [Every error code](https://github.com/AnahatM/doom/blob/main/docs/errors.md)
+[All five apps](../README.md) · [Doom](https://github.com/doom-lang/doom) · [Every error code](https://github.com/doom-lang/doom/blob/main/docs/errors.md)
