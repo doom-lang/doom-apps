@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://doom.anahatmudgal.com/"><img src="https://img.shields.io/badge/Try_Doom_in_your_browser-b4ff00?style=for-the-badge" alt="Try Doom in your browser" /></a>
+  <a href="https://doom-lang.com/"><img src="https://img.shields.io/badge/Try_Doom_in_your_browser-b4ff00?style=for-the-badge" alt="Try Doom in your browser" /></a>
   <a href="https://github.com/AnahatM/doom"><img src="https://img.shields.io/badge/The_language-2f8034?style=for-the-badge" alt="The language" /></a>
   <a href="#run-them"><img src="https://img.shields.io/badge/Run_them-1d4f27?style=for-the-badge" alt="Run them" /></a>
   <a href="#attack-them"><img src="https://img.shields.io/badge/Attack_them-04140b?style=for-the-badge" alt="Attack them" /></a>
