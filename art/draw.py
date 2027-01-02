@@ -230,24 +230,5 @@ def attacks():
         if i: out.append(f'<path d="M36 {y - 20}H1044" stroke="{HEDGE}"/>')
     save("attacks.svg", w, h, f"{total} of {total} attacks stopped: " + ", ".join(f"{name.lower()} {n}" for name, n, _, _ in rows), *out)
 
-def banner():
-    w, h, lean = 1280, 420, 148
-    apps = [("ledger", "invoices for many people"), ("helpdesk", "tickets behind a private link"), ("watchtower", "who attacked your server"), ("pulse", "are the sites up, and fast?"), ("skies", "the weather, anywhere")]
-    rows = "".join(text(808, 126 + i * 45, a, 18, "url(#flat)", 700, font=MONO) + text(950, 126 + i * 45, b, 16) for i, (a, b) in enumerate(apps))
-    soft = ' filter="url(#bloom)"'
-    # Chips of light that the cut throws off. The numbers are fixed, so that the picture is the same every time.
-    chips = "".join(f'<path d="M{x} {y}l{d} {-d * 1.6}l{d * 0.7} {d * 1.1}z" fill="url(#facet)" opacity="{o}"/>' for x, y, d, o in
-                    ((668, 66, 7, .9), (690, 34, 4, .7), (660, 140, 4, .6), (642, 214, 6, .8), (602, 300, 4, .6), (580, 352, 8, .9), (556, 262, 3, .5), (700, 118, 3, .7), (540, 392, 5, .5)))
-    save("banner.svg", w, h, "Five apps in Doom: ledger, helpdesk, watchtower, pulse and skies. No security code.",
-         f'<clipPath id="c"><path d="M0 0H1280V420H0z"/></clipPath><g clip-path="url(#c)"><rect width="{w}" height="{h}" fill="{NIGHT}"/>',
-         aura(150, 120, 460, 330, 0.75), aura(560, 430, 420, 200, 0.6),
-         f'<path d="M868 0H1280V420H720z" fill="url(#lime)"/><clipPath id="slab"><path d="M868 0H1280V420H720z"/></clipPath><ellipse cx="930" cy="20" rx="420" ry="300" fill="url(#sun)" clip-path="url(#slab)"/>{beam(1170, 60, h, lean, "#fff", 0.16)}{beam(1246, 18, h, lean, "#fff", 0.2)}',
-         beam(820, 26, h, lean, "url(#lime)", 1, soft), beam(830, 5, h, lean, "#fff", 0.95), beam(782, 9, h, lean, "#3fe04a", 0.9, soft), beam(754, 3, h, lean, LIME, 0.6), chips, "</g>",
-         f'<path d="M780 78H1236V342H780z" fill="#020b06" opacity=".55" filter="url(#bloom)"/><path d="M780 78H1236V342H780z" fill="#04140b" fill-opacity=".94" stroke="url(#facet)" stroke-width="1.5"/>', rows,
-         blade(64, 62, 78), f'<g filter="url(#halo)">{word(156, 140, 54.6, TEXT)}</g>',
-         text(64, 228, "Five apps.", 62, "#fff", 900), f'<g filter="url(#halo)">{text(64, 296, "No security code.", 62, "url(#flat)", 900)}</g>',
-         text(64, 348, "Working programs, and a script that attacks them.", 19, QUIET),
-         f'<path d="M1 1H1279V419H1z" fill="none" stroke="url(#edge)" stroke-width="2"/>', ground=False)
-
 if __name__ == "__main__":
-    for draw in (banner, overview, attacks, ledger, helpdesk, watchtower, pulse, skies, terminal): draw()
+    for draw in (overview, attacks, ledger, helpdesk, watchtower, pulse, skies, terminal): draw()

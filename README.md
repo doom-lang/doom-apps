@@ -1,30 +1,37 @@
 <p align="center">
-  <img src="art/banner.svg" alt="Doom: five apps, no security code" width="100%" />
+  <a href="https://doom-lang.com/"><img src="art/head.jpg" alt="Five working apps. No security code. All of them in Doom, the programming language with built-in security." width="100%" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/doom-lang/doom"><img src="https://raw.githubusercontent.com/doom-lang/doom/main/docs/assets/judged.svg" alt="Judged by Doom" height="20" /></a>
-  <img src="https://img.shields.io/badge/attacks_stopped-58_of_58-b4ff00?style=flat-square&labelColor=04140b" alt="58 of 58 attacks stopped" />
-  <img src="https://img.shields.io/badge/apps-5-b4ff00?style=flat-square&labelColor=04140b" alt="Five apps" />
-  <img src="https://img.shields.io/badge/Doom-0.2-b4ff00?style=flat-square&labelColor=04140b" alt="For Doom 0.2" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-b4ff00?style=flat-square&labelColor=04140b" alt="Apache 2.0 license" /></a>
+  <img src="https://img.shields.io/badge/apps-5-1b7c83?style=flat-square&labelColor=24292f" alt="Five apps" />
+  <a href="#attack-them"><img src="https://img.shields.io/badge/attacks_stopped-58_of_58-2ea043?style=flat-square&labelColor=24292f" alt="58 of 58 attacks stopped" /></a>
+  <a href="https://github.com/doom-lang/doom/releases"><img src="https://img.shields.io/badge/for_Doom-0.2-1f6feb?style=flat-square&labelColor=24292f" alt="For Doom 0.2" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-57606a?style=flat-square&labelColor=24292f" alt="Apache 2.0 license" /></a>
 </p>
 
-<p align="center">
-  <a href="https://doom-lang.com/"><img src="https://img.shields.io/badge/Try_Doom_in_your_browser-b4ff00?style=for-the-badge" alt="Try Doom in your browser" /></a>
-  <a href="https://github.com/doom-lang/doom"><img src="https://img.shields.io/badge/The_language-2f8034?style=for-the-badge" alt="The language" /></a>
-  <a href="#run-them"><img src="https://img.shields.io/badge/Run_them-1d4f27?style=for-the-badge" alt="Run them" /></a>
-  <a href="#attack-them"><img src="https://img.shields.io/badge/Attack_them-04140b?style=for-the-badge" alt="Attack them" /></a>
-</p>
+**Five working programs in [Doom](https://github.com/doom-lang/doom), the programming language with built-in security, and a script that attacks them.**
+Accounts, money, files of strangers, live pages, tools for AI agents: the places where programs usually break. About 1,800 lines together, without the tests.
 
-**Five working programs in [Doom](https://github.com/doom-lang/doom), a programming language with built-in security, and a script that
-attacks them.** Accounts, money, files of strangers, live pages, tools for AI agents: the places where programs usually break. About 1,800
-lines together, without the tests. All they build on comes with Doom.
+## Start
 
-> [!NOTE]
-> Doom 0.2 is an early preview and has not been audited. Learn from these apps, and do not put real customers into them yet.
+[Install Doom](https://github.com/doom-lang/doom/blob/main/docs/getting-started.md), then:
 
-## The apps
+```sh
+git clone https://github.com/doom-lang/doom-apps
+cd doom-apps/ledger
+doom build
+doom run ledger.doomed --db ledger.db        # http://localhost:8081
+```
+
+[Running the apps](docs/running.md) has the commands for the other four, and what to do if a port is taken.
+
+## How it works
+
+A program in Doom reaches nothing by itself. Its `Doomfile` lists the ports, files, servers and secrets, and that is all there is:
+
+<img src="art/overview.svg" alt="What each app may touch: ports, databases, files, other servers and secrets" width="100%" />
+
+## What is in it
 
 | | |
 | --- | --- |
@@ -36,100 +43,67 @@ lines together, without the tests. All they build on comes with Doom.
 
 Each folder has a README with a flowchart of where Doom steps in, and with ways to try to break the app.
 
-## What they may touch
-
-A program in Doom reaches nothing by itself. Its `Doomfile` lists the ports, files, servers and secrets, and that is all there is.
-
-<img src="art/overview.svg" alt="What each app may touch: ports, databases, files, other servers and secrets" width="100%" />
-
-## Attack them
-
-```sh
-python attack.py
-```
-
-It starts Ledger, Helpdesk and Watchtower with empty databases and attacks them from outside. Then it plants 18 well-known mistakes in
-the source, one at a time, and tries to build each. At last it changes one word in a sealed program.
-
-<img src="art/attacks.svg" alt="58 of 58 attacks stopped: 39 from outside, 18 planted in the source, 1 forged" width="100%" />
+### Attack them
 
 ```console
 $ python attack.py
 ...
   stopped Bob opens the invoice of Ann                              404, as if it did not exist
-  stopped somebody has the password of Ann, without her phone       403
-  stopped a page that says it is a picture                          its first bytes say what it is
   stopped another site calls a tool from a browser                  403
   stopped ledger forgets whose invoice it is                        does not build: B035
-  stopped pulse lets the visitor choose the server                  does not build: B020
 ...
 58 of 58 attacks stopped
 ```
 
-It works on a copy, so your data stays as it is. If the apps already run on your computer, give the copies other ports:
-`python attack.py --ports 18081 18082 18085`. You need Python 3.
+It starts Ledger, Helpdesk and Watchtower with empty databases and attacks them from outside. Then it plants 18 well-known mistakes in the source, one at a
+time, and tries to build each. At last it changes one word in a sealed program. It works on a copy, so your data stays as it is.
 
-## Run them
+<img src="art/attacks.svg" alt="58 of 58 attacks stopped: 39 from outside, 18 planted in the source, 1 forged" width="100%" />
 
-You need `doom` on your path:
+## Learn more
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/doom-lang/doom/main/install.sh | sh    # macOS and Linux
-irm https://raw.githubusercontent.com/doom-lang/doom/main/install.ps1 | iex         # Windows, in PowerShell
-```
+- [Build one yourself](https://github.com/doom-lang/doom-guides): seven guides, from a first page to a server of your own
+- [`ui`](https://doom-lang.com/docs/ui), the library behind the pages of four of them
+- [setup-doom](https://github.com/doom-lang/setup-doom), to check an app of yours on every push
+- [The knowledge base](https://github.com/doom-lang/doom-knowledge), for the agent that writes it
 
-| App | Commands, in its folder | Then |
-| --- | --- | --- |
-| [Ledger](ledger) | `doom build`<br />`doom run ledger.doomed --db ledger.db` | <http://localhost:8081/> |
-| [Helpdesk](helpdesk#run-it) | `doom build`<br />`doom run helpdesk.doomed --db helpdesk.db --mail-folder mail --input owner=ann@example.com` | <http://localhost:8082/> |
-| [Watchtower](watchtower#run-it) | `doom build`<br />`doom run watchtower.doomed --db watchtower.db`, with two secrets | <http://localhost:8085/> |
-| [Pulse](pulse) | `doom build`<br />`doom run pulse.doomed --db pulse.db` | exit code 0 or 3 |
-| [Skies](skies) | `doom build`<br />`doom run skies.doomed` | <http://localhost:8083/> |
+The weather in Skies comes from [Open-Meteo.com](https://open-meteo.com/). Broke one of them?
+[Say how](https://github.com/doom-lang/doom-apps/issues), or [in private](https://github.com/doom-lang/doom/security/advisories/new) if it is a way around a
+guarantee of Doom.
 
-### If a port is taken
+<!-- more of doom: doom-lang/art/more.py writes this part -->
 
-Another program on your computer may already use the port:
+## More of Doom
 
-```console
-$ doom run skies.doomed
-DOOMED[R050]: the server could not listen on this address and port, because another program does (execution stopped, fail-closed)
-```
+<p>
+  <a href="https://github.com/doom-lang/doom"><img src="https://raw.githubusercontent.com/doom-lang/doom-lang/main/art/repositories/doom.svg" alt="doom: the language" width="246" /></a>
+  <a href="https://github.com/doom-lang/doom-apps"><img src="https://raw.githubusercontent.com/doom-lang/doom-lang/main/art/repositories/doom-apps.svg" alt="doom-apps: five working apps" width="246" /></a>
+  <a href="https://github.com/doom-lang/doom-guides"><img src="https://raw.githubusercontent.com/doom-lang/doom-lang/main/art/repositories/doom-guides.svg" alt="doom-guides: seven guides" width="246" /></a>
+  <a href="https://github.com/doom-lang/doom-knowledge"><img src="https://raw.githubusercontent.com/doom-lang/doom-lang/main/art/repositories/doom-knowledge.svg" alt="doom-knowledge: notes for agents, in Obsidian" width="246" /></a>
+  <a href="https://github.com/doom-lang/setup-doom"><img src="https://raw.githubusercontent.com/doom-lang/doom-lang/main/art/repositories/setup-doom.svg" alt="setup-doom: a GitHub Action" width="246" /></a>
+</p>
 
-Choose another number, such as 9000, and write it in two places of the app: in `http.serve` in its `Doomfile`, and in
-`http.serve("...")` behind `needs` in `src/main.doom`. Then run `doom build` again. If you forget one of the two, it does not build,
-because the source may not take more than the `Doomfile` allows ([B011](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b011)).
+<p>
+  <a href="https://doom-lang.com/"><img src="https://img.shields.io/badge/Website-doom--lang.com-2f8034?style=flat-square&labelColor=24292f&logo=googlechrome&logoColor=white" alt="Website: doom-lang.com" height="24" /></a>
+  <a href="https://doom-lang.com/docs/"><img src="https://img.shields.io/badge/Docs-doom--lang.com/docs-0a7ea4?style=flat-square&labelColor=24292f&logo=readthedocs&logoColor=white" alt="Documentation: doom-lang.com/docs" height="24" /></a>
+  <a href="https://www.youtube.com/@Doom-lang"><img src="https://img.shields.io/badge/YouTube-@Doom--lang-ff0033?style=flat-square&labelColor=24292f&logo=youtube&logoColor=white" alt="YouTube: @Doom-lang" height="24" /></a>
+  <a href="https://x.com/doom_lang"><img src="https://img.shields.io/badge/X-@doom__lang-536471?style=flat-square&labelColor=24292f&logo=x&logoColor=white" alt="X: @doom_lang" height="24" /></a>
+  <a href="https://www.instagram.com/doom.lang/"><img src="https://img.shields.io/badge/Instagram-@doom.lang-d62976?style=flat-square&labelColor=24292f&logo=instagram&logoColor=white" alt="Instagram: @doom.lang" height="24" /></a>
+</p>
 
-## Test them
+### Developed by Anahat Mudgal
 
-```sh
-cd ledger
-doom test       # the tests of the app
-doom prove      # what cannot fail, whoever types what
-doom review     # all that a person has to look at before trusting it
-```
+<p>
+  <a href="https://anahatmudgal.com"><img src="https://img.shields.io/badge/Portfolio-anahatmudgal.com-796eb3?style=flat-square&labelColor=24292f&logo=googlechrome&logoColor=white" alt="Portfolio: anahatmudgal.com" height="24" /></a>
+  <a href="https://github.com/AnahatM"><img src="https://img.shields.io/badge/GitHub-AnahatM-1f6feb?style=flat-square&labelColor=24292f&logo=github&logoColor=white" alt="GitHub: AnahatM" height="24" /></a>
+</p>
 
-There are 59 tests in the apps. Some run a hundred times with values that Doom makes up, and functions with a contract are tried without
-a test.
+### Licence and name
 
-## What is in here
+[Apache License 2.0](LICENSE). Doom is an early preview and has not been audited.
 
-| | |
-| --- | --- |
-| [`ledger`](ledger) [`helpdesk`](helpdesk) [`watchtower`](watchtower) [`pulse`](pulse) [`skies`](skies) | the apps |
-| `vendor/ui` in four of them | [the library for pages](https://github.com/doom-lang/doom/blob/main/docs/ui.md) that comes with Doom: layout, forms, tables and charts. The `Doomfile` pins its hash, and a changed copy does not build ([B015](https://github.com/doom-lang/doom/blob/main/docs/errors.md#b015)). Colours and type of each app are in its `src/look.doom` |
-| [`attack.py`](attack.py) | the attacks |
-| [`art`](art) | what draws the pictures and takes the screenshots |
+<sub>*Doom* is used in its old sense of a judgment. This project is not affiliated with, sponsored by or endorsed by id Software, ZeniMax Media or Microsoft.
+DOOM is a registered trademark of its owner for video games. The project uses the ordinary English word and does not use the game's logo, artwork, file formats
+or terminology.</sub>
 
-These are the apps for Doom 0.2. They do not read a database of the ones for 0.1, so begin with a new file.
-
-## Author
-
-[Anahat Mudgal](https://github.com/AnahatM), [anahatmudgal.com](https://anahatmudgal.com)
-
-## Licence and name
-
-[Apache License 2.0](LICENSE). The weather comes from [Open-Meteo.com](https://open-meteo.com/).
-
-*Doom* is used in its old sense of a judgment. This project is not affiliated with, sponsored by or endorsed by id Software,
-ZeniMax Media or Microsoft. DOOM is a registered trademark of its owner for video games. The project uses the ordinary English
-word and does not use the game's logo, artwork, file formats or terminology.
+<!-- end of more of doom -->
