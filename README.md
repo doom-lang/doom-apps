@@ -81,6 +81,7 @@ guarantee of Doom.
   <a href="https://github.com/doom-lang/doom-guides"><img src="https://raw.githubusercontent.com/doom-lang/doom-lang/main/art/repositories/doom-guides.svg" alt="doom-guides: seven guides" width="246" /></a>
   <a href="https://github.com/doom-lang/doom-knowledge"><img src="https://raw.githubusercontent.com/doom-lang/doom-lang/main/art/repositories/doom-knowledge.svg" alt="doom-knowledge: notes for agents, in Obsidian" width="246" /></a>
   <a href="https://github.com/doom-lang/setup-doom"><img src="https://raw.githubusercontent.com/doom-lang/doom-lang/main/art/repositories/setup-doom.svg" alt="setup-doom: a GitHub Action" width="246" /></a>
+  <a href="https://github.com/doom-lang/doom-audit"><img src="https://raw.githubusercontent.com/doom-lang/doom-lang/main/art/repositories/doom-audit.svg" alt="doom-audit: checks any app for known flaws" width="246" /></a>
 </p>
 
 <p>
