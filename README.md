@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://doom-lang.com/"><img src="art/head.jpg" alt="Five working apps. No security code. All of them in Doom, the programming language with built-in security." width="100%" /></a>
+  <a href="https://doom-lang.com/"><picture><source media="(prefers-reduced-motion: reduce)" srcset="art/head.jpg" /><img src="art/head.webp" alt="Five working apps. No security code. All of them in Doom, the programming language with built-in security." width="100%" /></picture></a>
 </p>
 
 <p align="center">
